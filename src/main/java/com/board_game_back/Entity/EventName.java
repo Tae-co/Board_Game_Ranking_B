@@ -31,6 +31,10 @@ public enum EventName {
     // 제품 방향: 유저가 직접 만든 점수판이 곧 "다음에 기본 제공할 게임" 목록이다
     CUSTOM_GAME_CREATED,
 
+    // 점수판 피드백: 헤더 의견 버튼 → 메일 앱 열기. 메일이 실제로 보내졌는지는 앱이 모른다
+    SCORE_SHEET_FEEDBACK_OPENED,
+    SCORE_SHEET_FEEDBACK_SENT,
+
     // 바이럴 퍼널: 공유 → 초대받은 사람의 랜딩 → 가입
     INVITE_SHARED,          // 공유 시트를 실제로 띄웠다. 화면 진입이 아니라 행동이다
     INVITE_LANDING_OPENED,  // 초대받은 사람이 링크를 열었다 (로그인 전이라 member_id는 NULL)
