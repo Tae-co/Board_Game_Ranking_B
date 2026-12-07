@@ -27,6 +27,7 @@ public enum EventName {
     GROUP_LOBBY_OPENED,     // 그룹의 메인 화면. 앱에서 가장 많이 열리는 곳이다
     SCORE_SHEET_OPENED,     // 분모: 기록하려고 점수판을 열었다 (수정·조회·미리보기는 제외)
     MATCH_SUBMITTED,        // 분자: 끝까지 기록했다. 둘의 비가 게임별 이탈률
+    ROOM_PULL_REFRESHED,    // 게임방 화면을 당겨서 새로고침했다. props.tab = group|matches|season
 
     // 제품 방향: 유저가 직접 만든 점수판이 곧 "다음에 기본 제공할 게임" 목록이다
     CUSTOM_GAME_CREATED,
@@ -36,6 +37,7 @@ public enum EventName {
     INVITE_LANDING_OPENED,  // 초대받은 사람이 링크를 열었다 (로그인 전이라 member_id는 NULL)
 
     // 리텐션: 이게 없으면 "앱은 열었는데 아무것도 안 한 유저"를 영영 못 본다
+    // props.launch = cold(프로세스 새로 시작) | resume(30분 이상 백그라운드 뒤 복귀)
     APP_OPENED,
 
     // 시즌제: 리셋이 리텐션 장치라는 주장을 검증할 유일한 근거다 (plan-season-reset §10).
