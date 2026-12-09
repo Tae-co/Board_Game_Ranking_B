@@ -264,6 +264,11 @@ public class RoomService {
         playerGameRatingRepository.deleteByMember_Id(memberId);
         roomMemberRepository.deleteByMember_Id(memberId);
 
+        // 커뮤니티 어드민·멤버 줄은 소유권 처리보다 먼저 지운다. findNextOwner가 탈퇴자 줄을 엔티티로 읽어 두면
+        // 일괄 삭제 뒤에도 메모리에 남아 삭제된 회원·커뮤니티를 가리키고, flush에서 TransientPropertyValueException이 난다
+        communityAdminRepository.deleteByMemberId(memberId);
+        communityMemberRepository.deleteByMemberId(memberId);
+
         // 소유한 커뮤니티는 다음 소유자에게 넘기고, 남은 멤버가 아무도 없을 때만 지운다
         List<Community> ownedCommunities = communityRepository.findAllByCreatedBy(memberId);
         for (Community community : ownedCommunities) {
@@ -278,9 +283,6 @@ public class RoomService {
             communityMemberRepository.deleteByCommunityId(community.getId());
             communityRepository.delete(community);
         }
-
-        communityAdminRepository.deleteByMemberId(memberId);
-        communityMemberRepository.deleteByMemberId(memberId);
 
         memberRepository.deleteById(memberId);
     }
