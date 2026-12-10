@@ -36,6 +36,11 @@ public enum EventName {
     SCORE_SHEET_FEEDBACK_OPENED,
     SCORE_SHEET_FEEDBACK_SENT,
 
+    // 연습 가이드: 저장하지 않는 시뮬레이션이라 연습 중 다른 이벤트는 전부 버려진다.
+    // 이 쌍만 통과시켜 "연습을 해 본 사람이 실제로 모임을 시작하는가"를 잰다
+    PRACTICE_STARTED,
+    PRACTICE_COMPLETED,     // 연습 마지막 단계에 도착했다 (중간에 나가기는 포함하지 않는다)
+
     // 바이럴 퍼널: 공유 → 초대받은 사람의 랜딩 → 가입
     INVITE_SHARED,          // 공유 시트를 실제로 띄웠다. 화면 진입이 아니라 행동이다
     INVITE_LANDING_OPENED,  // 초대받은 사람이 링크를 열었다 (로그인 전이라 member_id는 NULL)
