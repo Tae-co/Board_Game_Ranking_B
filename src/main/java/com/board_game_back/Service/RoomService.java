@@ -21,6 +21,7 @@ import com.board_game_back.Repository.MemberRepository;
 import com.board_game_back.Repository.PlayerGameRatingRepository;
 import com.board_game_back.Repository.RoomMemberRepository;
 import com.board_game_back.Repository.RoomRepository;
+import com.board_game_back.Repository.RoomSeasonRepository;
 import com.board_game_back.Repository.SeasonRankSnapshotRepository;
 import java.time.LocalDate;
 import java.util.Comparator;
@@ -50,6 +51,7 @@ public class RoomService {
     private final CommunityRepository communityRepository;
     private final RoomSeasonService roomSeasonService;
     private final SeasonRankSnapshotRepository seasonRankSnapshotRepository;
+    private final RoomSeasonRepository roomSeasonRepository;
 
     @Transactional
     public Room createRoom(String roomName, Long memberId, Long boardGameId, Long communityId,
@@ -245,6 +247,9 @@ public class RoomService {
             .orElseThrow(() -> new AppException(ErrorCode.ROOM_NOT_FOUND));
         matchRecordRepository.deleteByRoomId(roomId);
         playerGameRatingRepository.deleteByRoomId(roomId);
+        // 시즌·지난 시즌 순위는 room_id에 FK가 없어 방이 지워져도 남았다
+        seasonRankSnapshotRepository.deleteByRoomId(roomId);
+        roomSeasonRepository.deleteByRoomId(roomId);
         roomRepository.delete(room);
     }
 

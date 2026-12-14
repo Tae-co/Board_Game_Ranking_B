@@ -10,6 +10,9 @@ import org.springframework.data.repository.query.Param;
 
 public interface SeasonRankSnapshotRepository extends JpaRepository<SeasonRankSnapshot, Long> {
 
+    /** 게임방 삭제: room_id에 FK가 없어 같이 지운다 */
+    void deleteByRoomId(Long roomId);
+
     /** 커뮤니티 나가기: 이 커뮤니티 방들의 지난 시즌 순위표에 내가 있는지 */
     @Query("""
         SELECT COUNT(s) > 0 FROM SeasonRankSnapshot s
