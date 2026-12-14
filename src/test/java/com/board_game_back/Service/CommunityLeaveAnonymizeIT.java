@@ -1,6 +1,7 @@
 package com.board_game_back.Service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.board_game_back.DTO.MatchDto;
 import com.board_game_back.DTO.RoomDto;
@@ -15,6 +16,8 @@ import com.board_game_back.Entity.RatingType;
 import com.board_game_back.Entity.Room;
 import com.board_game_back.Entity.RoomMember;
 import com.board_game_back.Entity.SeasonRankSnapshot;
+import com.board_game_back.Exception.AppException;
+import com.board_game_back.Exception.ErrorCode;
 import com.board_game_back.Repository.BoardGameRepository;
 import com.board_game_back.Repository.CommunityMemberRepository;
 import com.board_game_back.Repository.CommunityRepository;
@@ -84,9 +87,9 @@ class CommunityLeaveAnonymizeIT {
         int[][] placements = { {3, 2, 1}, {2, 3, 1}, {1, 3, 2} };
         for (int[] p : placements) {
             matchService.recordMatchResult(new MatchDto.ResultRequest(game.getId(), room.getId(), List.of(
-                new MatchDto.ParticipantRequest(owner.getId(), p[0], null, null, null),
-                new MatchDto.ParticipantRequest(a.getId(), p[1], null, null, null),
-                new MatchDto.ParticipantRequest(leaver.getId(), p[2], null, null, null))), owner.getId());
+                new MatchDto.ParticipantRequest(owner.getId(), p[0], null, null, null, null),
+                new MatchDto.ParticipantRequest(a.getId(), p[1], null, null, null, null),
+                new MatchDto.ParticipantRequest(leaver.getId(), p[2], null, null, null, null))), owner.getId());
         }
         ownerBefore = score(owner, game, room);
         aBefore = score(a, game, room);
@@ -141,6 +144,49 @@ class CommunityLeaveAnonymizeIT {
             assertThat(match.participants()).extracting(MatchDto.ParticipantHistoryResponse::nickname)
                 .contains("나간 멤버 #" + leftSeat.getId());
         });
+    }
+
+    @Test
+    void 나간_멤버가_낀_경기도_자리_id로_수정된다() {
+        seed();
+        roomService.leaveRoom(room.getId(), leaver.getId(), leaver.getId());
+        RoomMember leftSeat = assertAnonymizedAndScoresKept();
+
+        // 화면처럼: 경기 기록에서 받은 참가자를 순위만 뒤집어 그대로 다시 보낸다
+        MatchDto.MatchHistoryResponse match = matchService.getMatchHistory(room.getId()).get(0);
+        List<MatchDto.ParticipantRequest> edited = match.participants().stream()
+            .map(p -> new MatchDto.ParticipantRequest(p.memberId(), 4 - p.placement(), p.scoresJson(), null, null, p.roomMemberId()))
+            .toList();
+        matchService.updateMatchResult(match.matchId(), new MatchDto.ResultRequest(game.getId(), room.getId(), edited), owner.getId());
+
+        MatchDto.MatchHistoryResponse after = matchService.getMatchHistory(room.getId()).stream()
+            .filter(m -> m.matchId().equals(match.matchId())).findFirst().orElseThrow();
+        assertThat(after.participants()).extracting(MatchDto.ParticipantHistoryResponse::roomMemberId)
+            .contains(leftSeat.getId());
+        for (MatchDto.ParticipantHistoryResponse p : match.participants()) {
+            assertThat(after.participants()).filteredOn(q -> q.roomMemberId().equals(p.roomMemberId()))
+                .singleElement().extracting(MatchDto.ParticipantHistoryResponse::placement).isEqualTo(4 - p.placement());
+        }
+    }
+
+    @Test
+    void 나간_멤버를_원래_없던_경기에_새로_넣을_수는_없다() {
+        seed();
+        matchService.recordMatchResult(new MatchDto.ResultRequest(game.getId(), room.getId(), List.of(
+            new MatchDto.ParticipantRequest(owner.getId(), 1, null, null, null, null),
+            new MatchDto.ParticipantRequest(a.getId(), 2, null, null, null, null))), owner.getId());
+        Long twoPlayerMatchId = matchService.getMatchHistory(room.getId()).stream()
+            .filter(m -> m.participants().size() == 2).findFirst().orElseThrow().matchId();
+        ownerBefore = score(owner, game, room);
+        aBefore = score(a, game, room);
+        roomService.leaveRoom(room.getId(), leaver.getId(), leaver.getId());
+        RoomMember leftSeat = assertAnonymizedAndScoresKept();
+
+        assertThatThrownBy(() -> matchService.updateMatchResult(twoPlayerMatchId, new MatchDto.ResultRequest(game.getId(), room.getId(), List.of(
+                new MatchDto.ParticipantRequest(owner.getId(), 1, null, null, null, null),
+                new MatchDto.ParticipantRequest(a.getId(), 2, null, null, null, null),
+                new MatchDto.ParticipantRequest(null, 3, null, null, null, leftSeat.getId()))), owner.getId()))
+            .isInstanceOfSatisfying(AppException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.PARTICIPANT_NOT_ROOM_MEMBER));
     }
 
     @Test
