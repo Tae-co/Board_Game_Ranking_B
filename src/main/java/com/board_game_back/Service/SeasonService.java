@@ -6,9 +6,9 @@ import com.board_game_back.DTO.SeasonDto;
 import com.board_game_back.Entity.Community;
 import com.board_game_back.Entity.MatchParticipant;
 import com.board_game_back.Entity.MatchRecord;
-import com.board_game_back.Entity.Member;
 import com.board_game_back.Entity.PlayerGameRating;
 import com.board_game_back.Entity.Room;
+import com.board_game_back.Entity.RoomMember;
 import com.board_game_back.Repository.CommunityMemberRepository;
 import com.board_game_back.Repository.CommunityRepository;
 import com.board_game_back.Repository.MemberRepository;
@@ -79,10 +79,10 @@ public class SeasonService {
         Map<Long, PlayerTally> tallies = new LinkedHashMap<>();
         for (MatchRecord match : matches) {
             for (MatchParticipant p : match.getParticipants()) {
-                // 나간 사람의 기록은 '나간 멤버'(회원 없는 자리)로 남지만 상은 주지 않는다
-                Member member = p.getRoomMember() != null ? p.getRoomMember().getMember() : null;
-                if (member == null) continue;
-                tallies.computeIfAbsent(member.getId(), id -> new PlayerTally(member))
+                // 나간 사람의 기록은 '나간 멤버'로 남지만 상은 주지 않는다. 게스트는 받는다 (decision-log 41)
+                RoomMember seat = p.getRoomMember();
+                if (seat == null || seat.isLeft()) continue;
+                tallies.computeIfAbsent(seat.publicMemberId(), id -> new PlayerTally(seat))
                     .record(p.getPlacement(), p.getRatingChange());
             }
         }
@@ -121,7 +121,7 @@ public class SeasonService {
         List<PlayerGameRating> sorted = playerGameRatingRepository.findByRoomIdsWithMinPlays(roomIds, MIN_LEADER_PLAYS)
             .stream()
             .sorted(Comparator.<PlayerGameRating>comparingDouble(r -> r.getGameStats().getDisplayScore()).reversed()
-                .thenComparing(r -> r.getRoomMember().getMember().getId()))
+                .thenComparing(r -> r.getRoomMember().publicMemberId()))
             .toList();
 
         List<SeasonDto.Leader> leaders = new ArrayList<>();
@@ -129,9 +129,9 @@ public class SeasonService {
         for (PlayerGameRating r : sorted) {
             if (leaders.size() >= LEADER_SIZE) break;
             if (!usedGames.add(r.getBoardGame().getId())) continue;
-            Member member = r.getRoomMember().getMember();
+            RoomMember seat = r.getRoomMember();
             leaders.add(new SeasonDto.Leader(
-                leaders.size() + 1, member.getId(), member.getNickname(), member.getProfileImage(),
+                leaders.size() + 1, seat.publicMemberId(), seat.displayName(), seat.profileImage(),
                 Math.round(r.getGameStats().getDisplayScore()), r.getRoom().getName(), r.getBoardGame().getName()));
         }
         return leaders;
@@ -147,10 +147,10 @@ public class SeasonService {
         // 마지막 경기 승자 — 공동 1등이면 모두
         MatchRecord last = matches.get(matches.size() - 1);
         for (MatchParticipant p : last.getParticipants()) {
-            Member m = p.getRoomMember() != null ? p.getRoomMember().getMember() : null;
-            if (p.getPlacement() != 1 || m == null) continue;
+            RoomMember seat = p.getRoomMember();
+            if (p.getPlacement() != 1 || seat == null || seat.isLeft()) continue;
             awards.add(new SeasonDto.Award(
-                "LAST_WINNER", m.getId(), m.getNickname(), m.getProfileImage(), 0, last.getBoardGame().getName()));
+                "LAST_WINNER", seat.publicMemberId(), seat.displayName(), seat.profileImage(), 0, last.getBoardGame().getName()));
         }
 
         tallies.values().stream()
@@ -197,15 +197,18 @@ public class SeasonService {
 
     private SeasonDto.Award award(String type, PlayerTally tally, double value) {
         return new SeasonDto.Award(
-            type, tally.member.getId(), tally.member.getNickname(), tally.member.getProfileImage(), value, null);
+            type, tally.id, tally.name, tally.profileImage, value, null);
     }
 
     private List<Long> roomIdsOf(Long communityId) {
         return roomRepository.findByCommunityId(communityId).stream().map(Room::getId).toList();
     }
 
+    /** 회원이면 회원 id, 게스트면 -자리id로 묶는다. 같은 회원은 게임방이 달라도 한 사람이다 */
     private static final class PlayerTally {
-        final Member member;
+        final Long id;
+        final String name;
+        final String profileImage;
         int plays;
         int wins;
         double climb;
@@ -214,8 +217,10 @@ public class SeasonService {
         int currentLosingStreak;
         int maxLosingStreak;
 
-        PlayerTally(Member member) {
-            this.member = member;
+        PlayerTally(RoomMember seat) {
+            this.id = seat.publicMemberId();
+            this.name = seat.displayName();
+            this.profileImage = seat.profileImage();
         }
 
         /**

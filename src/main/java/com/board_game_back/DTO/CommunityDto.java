@@ -58,7 +58,8 @@ public class CommunityDto {
         String imageUrl,
         boolean sessionActive,
         boolean isMember,
-        long memberCount
+        long memberCount,
+        long pendingGuestClaims // 게스트 이어받기 대기 요청 수. 커뮤니티 어드민에게만 채운다 (아니면 0)
     ) {}
 
     public record JoinRequest(String inviteCode) {}

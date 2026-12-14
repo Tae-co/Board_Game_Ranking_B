@@ -23,10 +23,25 @@ public interface RoomMemberRepository extends JpaRepository<RoomMember, Long> {
 
     Optional<RoomMember> findByRoomIdAndMemberId(Long roomId, Long memberId);
 
+    /** 이어받기 전 게스트 자리. 추가한 순서 */
+    @Query("""
+        SELECT rm FROM RoomMember rm
+        WHERE rm.room.id = :roomId AND rm.member IS NULL AND rm.leftAt IS NULL AND rm.guestName IS NOT NULL
+        ORDER BY rm.id
+        """)
+    List<RoomMember> findGuestsByRoomId(@Param("roomId") Long roomId);
+
+    @Query("""
+        SELECT COUNT(rm) > 0 FROM RoomMember rm
+        WHERE rm.room.id = :roomId AND rm.member IS NULL AND rm.leftAt IS NULL AND LOWER(rm.guestName) = LOWER(:name)
+        """)
+    boolean existsGuestName(@Param("roomId") Long roomId, @Param("name") String name);
+
+    /** 게임방 인원 수. 나간 자리·게스트는 세지 않는다 */
     @Query("""
         SELECT rm.room.id, COUNT(rm)
         FROM RoomMember rm
-        WHERE rm.room.id IN :roomIds AND rm.leftAt IS NULL
+        WHERE rm.room.id IN :roomIds AND rm.leftAt IS NULL AND rm.member IS NOT NULL
         GROUP BY rm.room.id
         """)
     List<Object[]> countByRoomIds(@Param("roomIds") Collection<Long> roomIds);

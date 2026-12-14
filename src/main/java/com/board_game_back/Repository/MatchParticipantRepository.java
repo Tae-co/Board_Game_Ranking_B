@@ -25,6 +25,14 @@ public interface MatchParticipantRepository extends JpaRepository<MatchParticipa
     /** 게임방 나가기: 이 자리에 경기 기록이 있는지. 없으면 자리를 지우고, 있으면 익명으로 남긴다 */
     boolean existsByRoomMember_Id(Long roomMemberId);
 
+    /** 게스트 목록의 판 수·마지막 판: [자리 id, 판 수, 마지막 판] */
+    @Query("""
+        SELECT mp.roomMember.id, COUNT(mp), MAX(mp.matchRecord.playedAt) FROM MatchParticipant mp
+        WHERE mp.roomMember.id IN :seatIds
+        GROUP BY mp.roomMember.id
+        """)
+    List<Object[]> countAndLastPlayedBySeats(@Param("seatIds") java.util.Collection<Long> seatIds);
+
     /** 커뮤니티 방들에서 회원별 경기 수. 소유자가 탈퇴할 때 다음 소유자를 고른다. 나간 자리는 회원이 없어 빠진다 */
     @Query("""
         SELECT rm.member.id, COUNT(mp) FROM MatchParticipant mp JOIN mp.roomMember rm

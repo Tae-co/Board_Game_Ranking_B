@@ -23,7 +23,9 @@ public class MatchDto {
         Long memberId,
         String nickname,
         int placement,
-        double ratingChange
+        double ratingChange,
+        Long roomMemberId,
+        boolean guest   // 이어받기 전 게스트 자리 (nickname은 게스트 이름)
     ) {}
 
     public record MatchHistoryResponse(
@@ -41,6 +43,7 @@ public class MatchDto {
         int placement,
         double ratingChange,
         String scoresJson,
-        Long roomMemberId
+        Long roomMemberId,
+        boolean guest
     ) {}
 }

@@ -45,6 +45,7 @@ public class CommunityService {
     private final RoomMemberRepository roomMemberRepository;
     private final BoardGameRepository boardGameRepository;
     private final RoomService roomService;
+    private final GuestService guestService;
 
     private static final int MAX_ADMINS = 5;  // 소유자 포함
 
@@ -144,6 +145,7 @@ public class CommunityService {
         Set<Long> joinedRoomIds = memberId == null
             ? Collections.emptySet()
             : Set.copyOf(roomMemberRepository.findJoinedRoomIds(memberId, roomIds));
+        Map<Long, Long> pendingClaimsByRoomId = guestService.pendingCountsForAdmin(communityId, roomIds, memberId);
 
         return rooms.stream()
             .map(r -> {
@@ -152,7 +154,7 @@ public class CommunityService {
                 long memberCount = memberCountByRoomId.getOrDefault(r.getId(), 0L);
                 return new CommunityDto.RoomResponse(
                     r.getId(), r.getName(), r.getInviteCode(), r.getBoardGameId(), imageUrl,
-                    r.isSessionActive(), isMember, memberCount);
+                    r.isSessionActive(), isMember, memberCount, pendingClaimsByRoomId.getOrDefault(r.getId(), 0L));
             })
             .collect(Collectors.toList());
     }
