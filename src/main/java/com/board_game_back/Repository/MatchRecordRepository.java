@@ -14,7 +14,8 @@ public interface MatchRecordRepository extends JpaRepository<MatchRecord, Long> 
         SELECT DISTINCT m FROM MatchRecord m
         JOIN FETCH m.boardGame
         JOIN FETCH m.participants p
-        JOIN FETCH p.member
+        JOIN FETCH p.roomMember rm
+        LEFT JOIN FETCH rm.member
         WHERE m.room.id = :roomId
         ORDER BY m.playedAt DESC
         """)
@@ -24,7 +25,8 @@ public interface MatchRecordRepository extends JpaRepository<MatchRecord, Long> 
         SELECT DISTINCT m FROM MatchRecord m
         JOIN FETCH m.boardGame
         JOIN FETCH m.participants p
-        JOIN FETCH p.member
+        JOIN FETCH p.roomMember rm
+        LEFT JOIN FETCH rm.member
         WHERE m.room.id = :roomId AND m.boardGame.id = :boardGameId
         ORDER BY m.playedAt DESC
         """)
@@ -35,7 +37,8 @@ public interface MatchRecordRepository extends JpaRepository<MatchRecord, Long> 
         SELECT DISTINCT m FROM MatchRecord m
         JOIN FETCH m.boardGame
         JOIN FETCH m.participants p
-        JOIN FETCH p.member
+        JOIN FETCH p.roomMember rm
+        LEFT JOIN FETCH rm.member
         WHERE m.room.id = :roomId AND m.boardGame.id = :boardGameId
         ORDER BY m.playedAt ASC
         """)
@@ -58,7 +61,8 @@ public interface MatchRecordRepository extends JpaRepository<MatchRecord, Long> 
         SELECT DISTINCT m FROM MatchRecord m
         JOIN FETCH m.boardGame
         JOIN FETCH m.participants p
-        JOIN FETCH p.member
+        JOIN FETCH p.roomMember rm
+        LEFT JOIN FETCH rm.member
         WHERE m.room.id IN :roomIds
         ORDER BY m.playedAt ASC, m.id ASC
         """)

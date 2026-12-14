@@ -165,7 +165,6 @@ class CommunityServiceAdminTest {
         // 방장 이어받기·빈 방 정리는 leaveRoom이 한다
         verify(roomService).leaveRoom(100L, NEW_ADMIN, NEW_ADMIN);
         verify(roomService, never()).leaveRoom(200L, NEW_ADMIN, NEW_ADMIN);
-        verify(playerGameRatingRepository).deleteByMember_IdAndRoom_Id(NEW_ADMIN, 200L);
     }
 
     @Test

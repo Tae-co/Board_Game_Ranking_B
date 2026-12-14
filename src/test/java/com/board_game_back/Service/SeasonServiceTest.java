@@ -11,8 +11,10 @@ import com.board_game_back.Entity.Community;
 import com.board_game_back.Entity.MatchParticipant;
 import com.board_game_back.Entity.MatchRecord;
 import com.board_game_back.Entity.Member;
+import com.board_game_back.Entity.MemberRole;
 import com.board_game_back.Entity.PlayerGameRating;
 import com.board_game_back.Entity.Room;
+import com.board_game_back.Entity.RoomMember;
 import com.board_game_back.Repository.CommunityMemberRepository;
 import com.board_game_back.Repository.CommunityRepository;
 import com.board_game_back.Repository.MemberRepository;
@@ -288,8 +290,14 @@ class SeasonServiceTest {
         return member;
     }
 
+    private RoomMember seat(Member member, Room room) {
+        RoomMember seat = new RoomMember(room, member, MemberRole.MEMBER);
+        ReflectionTestUtils.setField(seat, "id", member.getId());
+        return seat;
+    }
+
     private PlayerGameRating rating(Member member, BoardGame game, Room room, double score) {
-        PlayerGameRating rating = new PlayerGameRating(member, game, room);
+        PlayerGameRating rating = new PlayerGameRating(seat(member, room), game, room);
         ReflectionTestUtils.setField(rating.getGameStats(), "rating", score);
         return rating;
     }
@@ -316,7 +324,7 @@ class SeasonServiceTest {
         for (Placing p : placings) {
             // MatchParticipant 생성자가 record.participants에 스스로 등록한다
             MatchParticipant.builder()
-                .matchRecord(record).member(p.member()).placement(p.placement()).build()
+                .matchRecord(record).roomMember(seat(p.member(), room)).placement(p.placement()).build()
                 .updateRatingChange(p.ratingChange());
         }
         return record;

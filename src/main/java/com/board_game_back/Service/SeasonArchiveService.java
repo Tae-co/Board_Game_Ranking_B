@@ -3,14 +3,14 @@ package com.board_game_back.Service;
 import com.board_game_back.DTO.RankingDto;
 import com.board_game_back.DTO.SeasonDto;
 import com.board_game_back.Entity.BoardGame;
-import com.board_game_back.Entity.Member;
+import com.board_game_back.Entity.RoomMember;
 import com.board_game_back.Entity.Room;
 import com.board_game_back.Entity.RoomSeason;
 import com.board_game_back.Entity.SeasonRankSnapshot;
 import com.board_game_back.Repository.BoardGameRepository;
 import com.board_game_back.Repository.MatchParticipantRepository;
 import com.board_game_back.Repository.MatchRecordRepository;
-import com.board_game_back.Repository.MemberRepository;
+import com.board_game_back.Repository.RoomMemberRepository;
 import com.board_game_back.Repository.RoomRepository;
 import com.board_game_back.Repository.RoomSeasonRepository;
 import com.board_game_back.Repository.SeasonRankSnapshotRepository;
@@ -63,7 +63,7 @@ public class SeasonArchiveService {
     private final MatchRecordRepository matchRecordRepository;
     private final MatchParticipantRepository participantRepository;
     private final RoomRepository roomRepository;
-    private final MemberRepository memberRepository;
+    private final RoomMemberRepository roomMemberRepository;
     private final BoardGameRepository boardGameRepository;
     private final SeasonBoundaryService boundaryService;
 
@@ -78,25 +78,25 @@ public class SeasonArchiveService {
 
         List<SeasonRankSnapshot> snapshots =
             snapshotRepository.findByRoomSeasonIdAndBoardGameIdOrderByRankAsc(seasonId, gameId);
-        Map<Long, Member> members = membersOf(snapshots);
+        Map<Long, RoomMember> seats = seatsOf(snapshots);
         // 순위 분포는 스냅샷에 없어서 시즌 기간으로 자른 경기에서 센다. 첫 시즌은 시작 경계 없음(§5)
         Map<Long, List<Integer>> placements = seasonRepository.findById(seasonId)
-            .map(season -> participantRepository.placementCountsByMember(roomId, gameId,
+            .map(season -> participantRepository.placementCountsBySeat(roomId, gameId,
                 season.getSeasonNumber() == 1 ? null : season.getStartAt(), season.getEndAt()))
             .orElse(Map.of());
 
         List<RankingDto.GameRankingResponse> responses = new ArrayList<>();
         for (SeasonRankSnapshot snapshot : snapshots) {
-            Member member = members.get(snapshot.getMemberId());
-            if (member == null) continue;
+            RoomMember seat = seats.get(snapshot.getRoomMemberId());
+            if (seat == null) continue;
             responses.add(new RankingDto.GameRankingResponse(
                 snapshot.getRank(),
-                member.getId(),
-                member.getNickname(),
-                member.getProfileImage(),
+                seat.publicMemberId(),
+                seat.displayName(),
+                seat.profileImage(),
                 snapshot.getDisplayScore(),
                 snapshot.getPlayCount(), snapshot.getWinCount(), snapshot.getLoseCount(),
-                placements.get(member.getId())));
+                placements.get(seat.getId())));
         }
         return responses;
     }
@@ -146,20 +146,20 @@ public class SeasonArchiveService {
             snapshotRepository.findByRoomSeasonIdAndBoardGameIdOrderByRankAsc(seasonId, gameId);
         if (snapshots.size() < MIN_SEASON_PARTICIPANTS) return Collections.emptyList();
 
-        Map<Long, Member> members = membersOf(snapshots);
+        Map<Long, RoomMember> seats = seatsOf(snapshots);
 
         List<SeasonDto.PodiumEntry> podium = new ArrayList<>();
         for (SeasonRankSnapshot snapshot : snapshots) {
             if (snapshot.getRank() > PODIUM_SIZE) break; // 순위순이라 3위를 넘으면 뒤는 볼 필요가 없다
             if (snapshot.getPlayCount() < MIN_OWN_PLAY_COUNT) continue;
 
-            Member member = members.get(snapshot.getMemberId());
-            if (member == null) continue;
+            RoomMember seat = seats.get(snapshot.getRoomMemberId());
+            if (seat == null) continue;
             podium.add(new SeasonDto.PodiumEntry(
                 snapshot.getRank(),
-                member.getId(),
-                member.getNickname(),
-                member.getProfileImage(),
+                seat.publicMemberId(),
+                seat.displayName(),
+                seat.profileImage(),
                 snapshot.getDisplayScore(),
                 snapshot.getPlayCount(),
                 snapshot.getWinCount()));
@@ -298,11 +298,11 @@ public class SeasonArchiveService {
             .collect(Collectors.toMap(RoomSeason::getId, Function.identity()));
     }
 
-    private Map<Long, Member> membersOf(List<SeasonRankSnapshot> snapshots) {
-        Set<Long> memberIds = snapshots.stream().map(SeasonRankSnapshot::getMemberId).collect(Collectors.toSet());
-        if (memberIds.isEmpty()) return Collections.emptyMap();
-        return memberRepository.findAllById(memberIds).stream()
-            .collect(Collectors.toMap(Member::getId, Function.identity()));
+    private Map<Long, RoomMember> seatsOf(List<SeasonRankSnapshot> snapshots) {
+        Set<Long> seatIds = snapshots.stream().map(SeasonRankSnapshot::getRoomMemberId).collect(Collectors.toSet());
+        if (seatIds.isEmpty()) return Collections.emptyMap();
+        return roomMemberRepository.findAllWithMemberByIdIn(seatIds).stream()
+            .collect(Collectors.toMap(RoomMember::getId, Function.identity()));
     }
 
     /** {@code from}이 null이면 하한 없음 — 첫 시즌은 그 전 기간 전부를 포함한다. */

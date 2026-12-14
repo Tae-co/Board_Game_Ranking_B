@@ -13,12 +13,9 @@ import com.board_game_back.Repository.BoardGameRepository;
 import com.board_game_back.Repository.CommunityAdminRepository;
 import com.board_game_back.Repository.CommunityMemberRepository;
 import com.board_game_back.Repository.CommunityRepository;
-import com.board_game_back.Repository.MatchParticipantRepository;
 import com.board_game_back.Repository.MemberRepository;
-import com.board_game_back.Repository.PlayerGameRatingRepository;
 import com.board_game_back.Repository.RoomMemberRepository;
 import com.board_game_back.Repository.RoomRepository;
-import com.board_game_back.Repository.SeasonRankSnapshotRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -47,10 +44,7 @@ public class CommunityService {
     private final RoomRepository roomRepository;
     private final RoomMemberRepository roomMemberRepository;
     private final BoardGameRepository boardGameRepository;
-    private final PlayerGameRatingRepository playerGameRatingRepository;
     private final RoomService roomService;
-    private final MatchParticipantRepository matchParticipantRepository;
-    private final SeasonRankSnapshotRepository seasonRankSnapshotRepository;
 
     private static final int MAX_ADMINS = 5;  // 소유자 포함
 
@@ -305,33 +299,14 @@ public class CommunityService {
         communityAdminRepository.findByCommunityId(communityId).stream()
             .filter(admin -> admin.getMember().getId().equals(memberId))
             .forEach(communityAdminRepository::delete);
+        // 커뮤니티를 나가면 그 커뮤니티의 게임방도 전부 나간다. 방 나가기와 같은 경로로 — 방장이면 다음 사람에게
+        // 넘기고, 혼자였으면 방을 정리한다. 경기 기록은 방마다 익명 '나간 멤버 #자리id'로 남는다 (다시 들어와도 새로 시작)
         List<Room> rooms = roomRepository.findByCommunityId(communityId);
         for (Room room : rooms) {
-            // 방 멤버면 방 나가기와 같은 경로로 — 방장이면 다음 사람에게 넘기고, 혼자였으면 방을 정리한다
             if (roomMemberRepository.findByRoomIdAndMemberId(room.getId(), memberId).isPresent()) {
                 roomService.leaveRoom(room.getId(), memberId, memberId);
-            } else {
-                playerGameRatingRepository.deleteByMember_IdAndRoom_Id(memberId, room.getId());
             }
         }
-        anonymizeRecords(communityId, memberId);
-    }
-
-    /**
-     * 나간 사람의 이 커뮤니티 경기 기록·지난 시즌 순위를 그 사람 몫의 '나간 멤버' 계정으로 옮긴다.
-     * 참가 중이던 방은 방 나가기({@link RoomService#leaveRoom})가 방마다 이미 옮겼고, 여기서는 예전에 나간 방에 남은 줄을 정리한다.
-     * 기록을 지우면 재계산 때 다른 멤버 점수가 바뀌므로, 같은 한 사람으로 남겨 리플레이 결과를 그대로 둔다.
-     * '나간 멤버'는 어느 방의 멤버도 아니라 재계산이 끝나면 점수가 지워지고 랭킹에 안 나온다.
-     * 다시 들어와도 옛 기록은 돌아오지 않는다(새로 시작).
-     */
-    private void anonymizeRecords(Long communityId, Long memberId) {
-        boolean hasMatches = matchParticipantRepository.existsByMemberInCommunity(memberId, communityId);
-        boolean hasSnapshots = seasonRankSnapshotRepository.existsByMemberInCommunity(memberId, communityId);
-        if (!hasMatches && !hasSnapshots) return;
-
-        Member ghost = roomService.createLeftPlaceholder();
-        if (hasMatches) matchParticipantRepository.reassignMemberInCommunity(memberId, ghost, communityId);
-        if (hasSnapshots) seasonRankSnapshotRepository.reassignMemberInCommunity(memberId, ghost.getId(), communityId);
     }
 
     @Transactional(readOnly = true)

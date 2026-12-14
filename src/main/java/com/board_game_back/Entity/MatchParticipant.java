@@ -27,8 +27,8 @@ public class MatchParticipant {
     private MatchRecord matchRecord;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "member_id")
-    private Member member;
+    @JoinColumn(name = "room_member_id")
+    private RoomMember roomMember; // 게임방 자리. 게임방이 없는 옛 경기 줄만 null
 
     private int placement;  // 등수 (1등, 2등...) -> 랭킹 계산의 핵심 지표
 
@@ -41,9 +41,9 @@ public class MatchParticipant {
     private Integer buyIns;    // 칩 게임에서 이번 판 바이인 횟수 (첫 바이인 포함). 리플레이 때 리바이 수를 다시 센다
 
     @Builder
-    public MatchParticipant(MatchRecord matchRecord, Member member, int placement) {
+    public MatchParticipant(MatchRecord matchRecord, RoomMember roomMember, int placement) {
         this.matchRecord = matchRecord;
-        this.member = member;
+        this.roomMember = roomMember;
         this.placement = placement;
         matchRecord.getParticipants().add(this);
     }

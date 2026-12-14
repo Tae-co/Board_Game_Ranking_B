@@ -37,7 +37,6 @@ public class MemberService {
         }
         return memberRepository.findByNicknameContainingIgnoreCase(nickname).stream()
             .filter(m -> excludeId == null || !m.getId().equals(excludeId))
-            .filter(m -> !m.isLeftPlaceholder())
             .limit(SEARCH_LIMIT)
             .map(m -> new MemberDto.SearchItem(m.getId(), m.getNickname()))
             .toList();

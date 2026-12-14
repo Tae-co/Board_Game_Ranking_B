@@ -27,8 +27,8 @@ public class PlayerGameRating {
     private Long id;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "member_id")
-    private Member member;
+    @JoinColumn(name = "room_member_id")
+    private RoomMember roomMember; // 게임방 자리. 점수는 (자리, 게임)마다 한 줄
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "board_game_id")
@@ -49,8 +49,8 @@ public class PlayerGameRating {
     private LocalDateTime lastPlayedAt;
 
     @Builder
-    public PlayerGameRating(Member member, BoardGame boardGame, Room room) {
-        this.member = member;
+    public PlayerGameRating(RoomMember roomMember, BoardGame boardGame, Room room) {
+        this.roomMember = roomMember;
         this.boardGame = boardGame;
         this.room = room;
     }

@@ -66,19 +66,13 @@ public class RoomService {
         if (communityId != null) room.assignCommunity(communityId);
         Room savedRoom = roomRepository.save(room);
 
-        roomMemberRepository.save(new RoomMember(savedRoom, member, MemberRole.HOST));
+        RoomMember seat = roomMemberRepository.save(new RoomMember(savedRoom, member, MemberRole.HOST));
         roomSeasonService.createFirstSeason(savedRoom.getId(), communityId, seasonName, seasonEndDate);
 
         if (boardGameId != null) {
-            boardGameRepository.findById(boardGameId).ifPresent(game -> {
-                boolean exists = playerGameRatingRepository
-                    .findByMemberAndBoardGameAndRoom(member, game, savedRoom).isPresent();
-                if (!exists) {
-                    playerGameRatingRepository.save(
-                        PlayerGameRating.builder().member(member).boardGame(game).room(savedRoom).build()
-                    );
-                }
-            });
+            boardGameRepository.findById(boardGameId).ifPresent(game ->
+                playerGameRatingRepository.save(
+                    PlayerGameRating.builder().roomMember(seat).boardGame(game).room(savedRoom).build()));
         }
 
         return savedRoom;
@@ -102,18 +96,13 @@ public class RoomService {
             throw new AppException(ErrorCode.COMMUNITY_MEMBER_ONLY_JOIN_ROOM);
         }
 
-        roomMemberRepository.save(new RoomMember(room, member, MemberRole.MEMBER));
+        // 예전에 나갔던 사람도 새 자리를 받는다 — 옛 자리는 익명 「나간 멤버」로 남아 있다
+        RoomMember seat = roomMemberRepository.save(new RoomMember(room, member, MemberRole.MEMBER));
 
         if (room.getBoardGameId() != null) {
-            boardGameRepository.findById(room.getBoardGameId()).ifPresent(game -> {
-                boolean exists = playerGameRatingRepository
-                    .findByMemberAndBoardGameAndRoom(member, game, room).isPresent();
-                if (!exists) {
-                    playerGameRatingRepository.save(
-                        PlayerGameRating.builder().member(member).boardGame(game).room(room).build()
-                    );
-                }
-            });
+            boardGameRepository.findById(room.getBoardGameId()).ifPresent(game ->
+                playerGameRatingRepository.save(
+                    PlayerGameRating.builder().roomMember(seat).boardGame(game).room(room).build()));
         }
 
         return room;
@@ -161,7 +150,10 @@ public class RoomService {
     }
 
     @Transactional
-    /** 나가면 이 방의 내 경기 기록·지난 시즌 순위는 '나간 멤버'로 남는다 (다른 멤버 점수 유지, 다시 들어오면 새로 시작). */
+    /**
+     * 나가면 이 방의 내 경기 기록·지난 시즌 순위는 익명 자리 '나간 멤버 #자리id'로 남는다
+     * (다른 멤버 점수 유지, 다시 들어오면 새 자리로 새로 시작). 기록이 없는 자리는 지운다.
+     */
     public void leaveRoom(Long roomId, Long memberId, Long requesterId) {
         if (!requesterId.equals(memberId)) {
             RoomMember requester = roomMemberRepository.findByRoomIdAndMemberId(roomId, requesterId)
@@ -197,29 +189,15 @@ public class RoomService {
             roomMemberRepository.save(nextHostMember);
         }
 
-        playerGameRatingRepository.deleteByMember_IdAndRoom_Id(memberId, roomId);
-        roomMemberRepository.deleteByRoomIdAndMemberId(roomId, memberId);
-        anonymizeRecordsInRoom(roomId, memberId);
-    }
-
-    private void anonymizeRecordsInRoom(Long roomId, Long memberId) {
-        boolean hasMatches = matchParticipantRepository.existsByMemberInRoom(memberId, roomId);
-        boolean hasSnapshots = seasonRankSnapshotRepository.existsByMemberIdAndRoomId(memberId, roomId);
-        if (!hasMatches && !hasSnapshots) return;
-        Member ghost = createLeftPlaceholder();
-        if (hasMatches) matchParticipantRepository.reassignMemberInRoom(memberId, ghost, roomId);
-        if (hasSnapshots) seasonRankSnapshotRepository.reassignMemberInRoom(memberId, ghost.getId(), roomId);
-    }
-
-    /**
-     * 나간 사람의 기록을 대신 들고 있을 '나간 멤버' 계정. 어느 방의 멤버도 아니라 재계산이 끝나면 점수가 지워지고
-     * 랭킹에 안 나온다. 닉네임은 UNIQUE라 계정 id를 붙인다 — 무작위 번호는 쌓이면 고갈된다.
-     * '#'은 일반 닉네임에 못 쓰므로 실제 회원과 겹치지 않는다. NULL 닉네임은 UNIQUE 인덱스에서 빠지므로 먼저 저장해 id를 받는다.
-     */
-    public Member createLeftPlaceholder() {
-        Member ghost = memberRepository.save(Member.builder().role(Member.ROLE_LEFT).build());
-        ghost.updateNickname("나간 멤버 #" + ghost.getId());
-        return ghost;
+        // 점수 줄은 랭킹에만 쓰이므로 지운다. 재계산은 경기 줄로 다시 만든다 (나간 자리도 상대로 계산)
+        playerGameRatingRepository.deleteByRoomMember_Id(rm.getId());
+        boolean hasRecords = matchParticipantRepository.existsByRoomMember_Id(rm.getId())
+            || seasonRankSnapshotRepository.existsByRoomMemberId(rm.getId());
+        if (hasRecords) {
+            rm.leave();
+        } else {
+            roomMemberRepository.delete(rm);
+        }
     }
 
     @Transactional
@@ -254,15 +232,8 @@ public class RoomService {
         for (RoomMember rm : myRooms) {
             leaveRoom(rm.getRoom().getId(), memberId, memberId);
         }
-        // 이미 나간 방에 실명으로 남은 기록도 '나간 멤버'로 옮긴다. 지우면 재계산 때 다른 멤버 점수가 바뀐다
-        java.util.Set<Long> leftoverRoomIds = new java.util.LinkedHashSet<>(matchParticipantRepository.findRoomIdsByMemberId(memberId));
-        leftoverRoomIds.addAll(seasonRankSnapshotRepository.findRoomIdsByMemberId(memberId));
-        for (Long roomId : leftoverRoomIds) anonymizeRecordsInRoom(roomId, memberId);
-
-        // 방 없는 옛 경기 줄만 남는다
-        matchParticipantRepository.deleteByMemberId(memberId);
-        playerGameRatingRepository.deleteByMember_Id(memberId);
-        roomMemberRepository.deleteByMember_Id(memberId);
+        // 이미 나간 방의 자리는 익명이라 이 회원과 이어져 있지 않다. 방 없는 옛 경기 줄만 남는다
+        matchParticipantRepository.deleteRoomlessByMemberId(memberId);
 
         // 커뮤니티 어드민·멤버 줄은 소유권 처리보다 먼저 지운다. findNextOwner가 탈퇴자 줄을 엔티티로 읽어 두면
         // 일괄 삭제 뒤에도 메모리에 남아 삭제된 회원·커뮤니티를 가리키고, flush에서 TransientPropertyValueException이 난다
@@ -323,8 +294,8 @@ public class RoomService {
         Room room = roomRepository.findById(roomId)
             .orElseThrow(() -> new AppException(ErrorCode.ROOM_NOT_FOUND));
         Optional<com.board_game_back.Entity.PlayerGameRating> found = room.getBoardGameId() != null
-            ? playerGameRatingRepository.findByMember_IdAndBoardGame_IdAndRoom_Id(memberId, room.getBoardGameId(), roomId)
-            : playerGameRatingRepository.findByMember_IdAndRoom_Id(memberId, roomId);
+            ? playerGameRatingRepository.findByRoomMember_Member_IdAndBoardGame_IdAndRoom_Id(memberId, room.getBoardGameId(), roomId)
+            : playerGameRatingRepository.findByRoomMember_Member_IdAndRoom_Id(memberId, roomId);
         com.board_game_back.Entity.PlayerGameRating pgr = found
             .orElseThrow(() -> new AppException(ErrorCode.RATING_NOT_FOUND));
 

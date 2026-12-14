@@ -74,12 +74,13 @@ class MatchServiceChipTest {
         for (long id = 1; id <= 3; id++) {
             Member member = Member.builder().nickname("p" + id).build();
             ReflectionTestUtils.setField(member, "id", id);
-            PlayerGameRating rating = PlayerGameRating.builder().member(member).boardGame(포커).room(room).build();
+            RoomMember seat = new RoomMember(room, member, MemberRole.MEMBER);
+            ReflectionTestUtils.setField(seat, "id", 100 + id);
+            PlayerGameRating rating = PlayerGameRating.builder().roomMember(seat).boardGame(포커).room(room).build();
             ratings.put(id, rating);
             when(memberRepository.findById(id)).thenReturn(Optional.of(member));
-            when(roomMemberRepository.findByRoomIdAndMemberId(ROOM_ID, id))
-                .thenReturn(Optional.of(new RoomMember(room, member, MemberRole.MEMBER)));
-            when(ratingRepository.findByMemberAndBoardGameAndRoom(member, 포커, room)).thenReturn(Optional.of(rating));
+            when(roomMemberRepository.findByRoomIdAndMemberId(ROOM_ID, id)).thenReturn(Optional.of(seat));
+            when(ratingRepository.findByRoomMemberAndBoardGame(seat, 포커)).thenReturn(Optional.of(rating));
         }
     }
 

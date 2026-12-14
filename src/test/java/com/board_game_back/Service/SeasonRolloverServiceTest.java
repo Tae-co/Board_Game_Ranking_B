@@ -10,9 +10,11 @@ import static org.mockito.Mockito.when;
 
 import com.board_game_back.Entity.BoardGame;
 import com.board_game_back.Entity.Member;
+import com.board_game_back.Entity.MemberRole;
 import com.board_game_back.Entity.PlayerGameRating;
 import com.board_game_back.Entity.RatingType;
 import com.board_game_back.Entity.Room;
+import com.board_game_back.Entity.RoomMember;
 import com.board_game_back.Entity.RoomSeason;
 import com.board_game_back.Entity.SeasonRankSnapshot;
 import com.board_game_back.Repository.PlayerGameRatingRepository;
@@ -91,7 +93,7 @@ class SeasonRolloverServiceTest {
         verify(snapshotRepository).saveAll(snapshotCaptor.capture());
         List<SeasonRankSnapshot> snapshots = snapshotCaptor.getValue();
         assertThat(snapshots).extracting(SeasonRankSnapshot::getRank).containsExactly(1, 2, 3);
-        assertThat(snapshots).extracting(SeasonRankSnapshot::getMemberId).containsExactly(1L, 2L, 3L);
+        assertThat(snapshots).extracting(SeasonRankSnapshot::getRoomMemberId).containsExactly(1L, 2L, 3L);
         assertThat(snapshots.get(0).getDisplayScore()).isCloseTo(1250.0, within(0.001));
         assertThat(snapshots.get(1).getDisplayScore()).isCloseTo(950.0, within(0.001));
         assertThat(snapshots.get(2).getDisplayScore()).isCloseTo(550.0, within(0.001));
@@ -220,7 +222,7 @@ class SeasonRolloverServiceTest {
 
         verify(snapshotRepository).saveAll(snapshotCaptor.capture());
         List<SeasonRankSnapshot> snapshots = snapshotCaptor.getValue();
-        assertThat(snapshots).extracting(SeasonRankSnapshot::getMemberId).containsExactly(3L, 2L, 1L);
+        assertThat(snapshots).extracting(SeasonRankSnapshot::getRoomMemberId).containsExactly(3L, 2L, 1L);
         assertThat(snapshots).extracting(SeasonRankSnapshot::getDisplayScore).containsExactly(2500.0, -500.0, -2000.0);
         assertThat(크게잃음.chipNet()).isZero();
     }
@@ -245,8 +247,10 @@ class SeasonRolloverServiceTest {
         Member member = Member.builder().nickname(nickname).build();
         ReflectionTestUtils.setField(member, "id", memberId);
 
+        RoomMember seat = new RoomMember(room, member, MemberRole.MEMBER);
+        ReflectionTestUtils.setField(seat, "id", memberId); // 자리 id = 회원 id로 두어 검증을 읽기 쉽게
         PlayerGameRating rating = PlayerGameRating.builder()
-            .member(member).boardGame(game).room(room).build();
+            .roomMember(seat).boardGame(game).room(room).build();
         rating.getGameStats().update(score, 0.0, 0.0);
         rating.addPlayCount();
         return rating;
