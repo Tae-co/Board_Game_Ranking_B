@@ -51,8 +51,9 @@ public class CommunityService {
 
     @Transactional
     public CommunityDto.Response createCommunity(CommunityDto.CreateRequest req, Long createdBy) {
+        if (req.name() == null || req.name().isBlank()) throw new AppException(ErrorCode.COMMUNITY_NAME_REQUIRED);
         String inviteCode = InviteCodeUtil.generateUnique(communityRepository::existsByInviteCode);
-        Community community = new Community(req.name(), req.region(), req.imageUrl(), createdBy);
+        Community community = new Community(req.name().trim(), req.region(), req.imageUrl(), createdBy);
         community.assignInviteCode(inviteCode);
         communityRepository.save(community);
 
