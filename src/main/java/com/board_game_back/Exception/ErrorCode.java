@@ -28,6 +28,7 @@ public enum ErrorCode {
 
     // ── 커뮤니티 ──
     COMMUNITY_NOT_FOUND(HttpStatus.BAD_REQUEST, "존재하지 않는 커뮤니티입니다."),
+    COMMUNITY_NAME_REQUIRED(HttpStatus.BAD_REQUEST, "커뮤니티 이름을 입력해주세요."),
     INVALID_INVITE_CODE(HttpStatus.BAD_REQUEST, "유효하지 않은 초대 코드입니다."),
     NOT_COMMUNITY_MEMBER(HttpStatus.BAD_REQUEST, "이 커뮤니티의 멤버가 아닙니다."),
     COMMUNITY_ADMIN_ONLY_EDIT(HttpStatus.FORBIDDEN, "커뮤니티 어드민만 수정할 수 있습니다."),

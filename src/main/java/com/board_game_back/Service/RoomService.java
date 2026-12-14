@@ -63,8 +63,16 @@ public class RoomService {
             throw new AppException(ErrorCode.COMMUNITY_ADMIN_ONLY_CREATE_ROOM);
         }
 
+        // 화면이 막아 주지만 API로 직접 오면 빈 이름·없는 게임으로 게임방이 생겼다. 저장 전에 거절한다.
+        // 시즌 이름 null은 「시즌 1」로 보이는 정상 값이라 두고, 빈 문자열만 막는다 (시즌 수정과 같은 규칙)
+        if (roomName == null || roomName.isBlank()) throw new AppException(ErrorCode.ROOM_NAME_REQUIRED);
+        if (boardGameId != null && boardGameRepository.findById(boardGameId).isEmpty()) {
+            throw new AppException(ErrorCode.UNKNOWN_GAME);
+        }
+        if (seasonName != null && seasonName.isBlank()) throw new AppException(ErrorCode.SEASON_NAME_REQUIRED);
+
         String inviteCode = InviteCodeUtil.generateUnique(roomRepository::existsByInviteCode);
-        Room room = new Room(roomName, inviteCode, boardGameId);
+        Room room = new Room(roomName.trim(), inviteCode, boardGameId);
         if (communityId != null) room.assignCommunity(communityId);
         Room savedRoom = roomRepository.save(room);
 
