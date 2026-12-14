@@ -15,7 +15,8 @@ public class MatchDto {
         int placement,
         String scoresJson,
         Integer chipDelta, // 칩 게임에서만. 이번 판 손익
-        Integer buyIns     // 칩 게임에서만. 이번 판 바이인 횟수 (첫 바이인 포함, 1 이상)
+        Integer buyIns,    // 칩 게임에서만. 이번 판 바이인 횟수 (첫 바이인 포함, 1 이상)
+        Long roomMemberId  // 게임방 자리. 있으면 memberId 대신 이걸로 찾는다 (나간 자리는 회원이 없다). 옛 앱은 안 보낸다
     ) {}
 
     public record ResultResponse(
@@ -39,6 +40,7 @@ public class MatchDto {
         String profileImage,
         int placement,
         double ratingChange,
-        String scoresJson
+        String scoresJson,
+        Long roomMemberId
     ) {}
 }

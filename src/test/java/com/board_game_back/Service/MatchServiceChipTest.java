@@ -86,9 +86,9 @@ class MatchServiceChipTest {
 
     private List<MatchDto.ResultResponse> record(int d1, int b1, int d2, int b2, int d3, int b3) {
         return matchService.recordMatchResult(new MatchDto.ResultRequest(GAME_ID, ROOM_ID, List.of(
-            new MatchDto.ParticipantRequest(1L, 1, null, d1, b1),
-            new MatchDto.ParticipantRequest(2L, 2, null, d2, b2),
-            new MatchDto.ParticipantRequest(3L, 3, null, d3, b3))), 1L);
+            new MatchDto.ParticipantRequest(1L, 1, null, d1, b1, null),
+            new MatchDto.ParticipantRequest(2L, 2, null, d2, b2, null),
+            new MatchDto.ParticipantRequest(3L, 3, null, d3, b3, null))), 1L);
     }
 
     @Test
@@ -119,13 +119,13 @@ class MatchServiceChipTest {
     @Test
     void 칩_게임에서_손익이나_바이인_횟수가_없으면_거절한다() {
         assertThatThrownBy(() -> matchService.recordMatchResult(new MatchDto.ResultRequest(GAME_ID, ROOM_ID, List.of(
-            new MatchDto.ParticipantRequest(1L, 1, null, null, 1),
-            new MatchDto.ParticipantRequest(2L, 2, null, 0, 1))), 1L))
+            new MatchDto.ParticipantRequest(1L, 1, null, null, 1, null),
+            new MatchDto.ParticipantRequest(2L, 2, null, 0, 1, null))), 1L))
             .isInstanceOf(AppException.class)
             .hasFieldOrPropertyWithValue("code", ErrorCode.CHIP_DELTA_REQUIRED);
         assertThatThrownBy(() -> matchService.recordMatchResult(new MatchDto.ResultRequest(GAME_ID, ROOM_ID, List.of(
-            new MatchDto.ParticipantRequest(1L, 1, null, 100, 0),
-            new MatchDto.ParticipantRequest(2L, 2, null, -100, 1))), 1L))
+            new MatchDto.ParticipantRequest(1L, 1, null, 100, 0, null),
+            new MatchDto.ParticipantRequest(2L, 2, null, -100, 1, null))), 1L))
             .isInstanceOf(AppException.class)
             .hasFieldOrPropertyWithValue("code", ErrorCode.BUY_INS_INVALID);
     }
@@ -137,8 +137,8 @@ class MatchServiceChipTest {
         when(boardGameRepository.findById(31L)).thenReturn(Optional.of(카탄));
 
         assertThatThrownBy(() -> matchService.recordMatchResult(new MatchDto.ResultRequest(31L, ROOM_ID, List.of(
-            new MatchDto.ParticipantRequest(1L, 1, null, null, null),
-            new MatchDto.ParticipantRequest(2L, 2, null, null, null))), 1L))
+            new MatchDto.ParticipantRequest(1L, 1, null, null, null, null),
+            new MatchDto.ParticipantRequest(2L, 2, null, null, null, null))), 1L))
             .isInstanceOf(AppException.class)
             .hasFieldOrPropertyWithValue("code", ErrorCode.MATCH_GAME_NOT_ROOM_GAME);
         verify(seasonRolloverService, never()).rolloverIfDue(any());

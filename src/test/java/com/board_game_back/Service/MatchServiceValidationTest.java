@@ -94,7 +94,7 @@ class MatchServiceValidationTest {
     }
 
     private static ParticipantRequest p(Long memberId, int placement) {
-        return new ParticipantRequest(memberId, placement, null, null, null);
+        return new ParticipantRequest(memberId, placement, null, null, null, null);
     }
 
     private void assertRecordRejected(List<ParticipantRequest> participants, ErrorCode code) {

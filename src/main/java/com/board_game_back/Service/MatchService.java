@@ -77,14 +77,12 @@ public class MatchService {
         List<MatchParticipant> participants = new ArrayList<>();
         List<PlayerGameRating> gameRatings = new ArrayList<>();
 
+        Set<Long> seatIds = new HashSet<>();
         for (MatchDto.ParticipantRequest pr : request.participants()) {
-            memberRepository.findById(pr.memberId())
-                .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));
-
             // 참가자는 반드시 이 방의 멤버여야 한다. 요청자만 검증하면 임의 memberId를
             // 참가자로 넣어 남의 레이팅을 조작할 수 있으므로 각 참가자도 검증한다. (#17)
-            RoomMember seat = roomMemberRepository.findByRoomIdAndMemberId(request.roomId(), pr.memberId())
-                .orElseThrow(() -> new AppException(ErrorCode.PARTICIPANT_NOT_ROOM_MEMBER));
+            RoomMember seat = resolveSeat(request.roomId(), pr, Set.of());
+            if (!seatIds.add(seat.getId())) throw new AppException(ErrorCode.MATCH_DUPLICATE_PARTICIPANT);
 
             PlayerGameRating gameRating = ratingRepository.findByRoomMemberAndBoardGame(seat, game)
                 .orElseGet(() -> ratingRepository.save(
@@ -184,7 +182,8 @@ public class MatchService {
                         p.getRoomMember().profileImage(),
                         p.getPlacement(),
                         p.getRatingChange(),
-                        p.getScoresJson()
+                        p.getScoresJson(),
+                        p.getRoomMember().getId()
                     ))
                     .sorted(Comparator.comparingInt(MatchDto.ParticipantHistoryResponse::placement))
                     .collect(Collectors.toList())
@@ -207,13 +206,17 @@ public class MatchService {
         Long boardGameId = match.getBoardGame().getId();
         validateParticipants(request.participants());
 
+        // 나간 사람은 원래 이 경기에 있었으면 그대로 둘 수 있다 (새로 넣지는 못한다)
+        Set<Long> originalSeatIds = match.getParticipants().stream()
+            .map(p -> p.getRoomMember().getId()).collect(Collectors.toSet());
+
         List<MatchParticipant> newParticipants = new ArrayList<>();
+        Set<Long> seatIds = new HashSet<>();
         for (MatchDto.ParticipantRequest pr : request.participants()) {
-            memberRepository.findById(pr.memberId())
-                .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));
             // 기록과 같은 규칙: 방 멤버가 아닌 사람을 넣으면 남의 레이팅이 바뀐다 (#17)
-            RoomMember seat = roomMemberRepository.findByRoomIdAndMemberId(roomId, pr.memberId())
-                .orElseThrow(() -> new AppException(ErrorCode.PARTICIPANT_NOT_ROOM_MEMBER));
+            RoomMember seat = resolveSeat(roomId, pr, originalSeatIds);
+            // memberId와 roomMemberId로 같은 자리를 두 번 가리킬 수 있다
+            if (!seatIds.add(seat.getId())) throw new AppException(ErrorCode.MATCH_DUPLICATE_PARTICIPANT);
             MatchParticipant newMp = new MatchParticipant(match, seat, pr.placement());
             if (pr.scoresJson() != null) newMp.updateScoresJson(pr.scoresJson());
             applyChipRequest(newMp, match.getBoardGame(), pr);
@@ -231,6 +234,23 @@ public class MatchService {
             responseList.add(resultResponse(mp));
         }
         return responseList;
+    }
+
+    /**
+     * 참가자 → 게임방 자리. roomMemberId가 오면 자리로 찾고, 없으면 옛 앱처럼 memberId로 지금 자리를 찾는다.
+     * 나간 자리는 회원이 없어 roomMemberId로만 찾을 수 있고, keepableSeatIds(수정 전 그 경기에 있던 자리)일 때만 받는다.
+     */
+    private RoomMember resolveSeat(Long roomId, MatchDto.ParticipantRequest pr, Set<Long> keepableSeatIds) {
+        if (pr.roomMemberId() != null) {
+            return roomMemberRepository.findById(pr.roomMemberId())
+                .filter(seat -> seat.getRoom().getId().equals(roomId))
+                .filter(seat -> !seat.isLeft() || keepableSeatIds.contains(seat.getId()))
+                .orElseThrow(() -> new AppException(ErrorCode.PARTICIPANT_NOT_ROOM_MEMBER));
+        }
+        memberRepository.findById(pr.memberId())
+            .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));
+        return roomMemberRepository.findByRoomIdAndMemberId(roomId, pr.memberId())
+            .orElseThrow(() -> new AppException(ErrorCode.PARTICIPANT_NOT_ROOM_MEMBER));
     }
 
     private static MatchDto.ResultResponse resultResponse(MatchParticipant mp) {
@@ -270,8 +290,11 @@ public class MatchService {
             throw new AppException(ErrorCode.MATCH_TOO_FEW_PARTICIPANTS);
         }
         Set<Long> memberIds = new HashSet<>();
+        Set<Long> seatIds = new HashSet<>();
         for (MatchDto.ParticipantRequest pr : participants) {
-            if (pr.memberId() == null || !memberIds.add(pr.memberId())) {
+            boolean fresh = pr.roomMemberId() != null ? seatIds.add(pr.roomMemberId())
+                : pr.memberId() != null && memberIds.add(pr.memberId());
+            if (!fresh) {
                 throw new AppException(ErrorCode.MATCH_DUPLICATE_PARTICIPANT);
             }
             if (pr.placement() < 1 || pr.placement() > participants.size()) {

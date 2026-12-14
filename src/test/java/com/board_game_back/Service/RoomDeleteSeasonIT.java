@@ -93,8 +93,8 @@ class RoomDeleteSeasonIT {
         roomMemberRepository.save(new RoomMember(room, other, MemberRole.MEMBER));
         roomSeasonService.createFirstSeason(room.getId(), community.getId(), null, null);
         matchService.recordMatchResult(new MatchDto.ResultRequest(game.getId(), room.getId(), List.of(
-            new MatchDto.ParticipantRequest(host.getId(), 1, null, null, null),
-            new MatchDto.ParticipantRequest(other.getId(), 2, null, null, null))), host.getId());
+            new MatchDto.ParticipantRequest(host.getId(), 1, null, null, null, null),
+            new MatchDto.ParticipantRequest(other.getId(), 2, null, null, null, null))), host.getId());
         return room;
     }
 
