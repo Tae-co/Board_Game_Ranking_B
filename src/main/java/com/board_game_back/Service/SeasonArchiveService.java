@@ -89,14 +89,11 @@ public class SeasonArchiveService {
         for (SeasonRankSnapshot snapshot : snapshots) {
             RoomMember seat = seats.get(snapshot.getRoomMemberId());
             if (seat == null) continue;
-            responses.add(new RankingDto.GameRankingResponse(
-                snapshot.getRank(),
-                seat.publicMemberId(),
-                seat.displayName(),
-                seat.profileImage(),
+            responses.add(RankingDto.GameRankingResponse.ofSeat(
+                snapshot.getRank(), seat,
                 snapshot.getDisplayScore(),
                 snapshot.getPlayCount(), snapshot.getWinCount(), snapshot.getLoseCount(),
-                placements.get(seat.getId())));
+                placements.get(seat.getId()), null));
         }
         return responses;
     }

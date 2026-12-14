@@ -39,7 +39,7 @@ public class RankingService {
                 rating.getRoomMember().displayName(),
                 rating.getRoomMember().profileImage(),
                 rating.getGameStats().getDisplayScore(),
-                rating.getPlayCount(), rating.getWinCount(), rating.getLoseCount(), null
+                rating.getPlayCount(), rating.getWinCount(), rating.getLoseCount(), null, null, null, false
             ));
         }
 
@@ -62,25 +62,12 @@ public class RankingService {
         int currentRank = 1;
 
         for (PlayerGameRating rating : ratings) {
-            if (rating.getPlayCount() > 0) {
-                responseList.add(new RankingDto.GameRankingResponse(
-                    currentRank++,
-                    rating.getRoomMember().publicMemberId(),
-                    rating.getRoomMember().displayName(),
-                    rating.getRoomMember().profileImage(),
-                    rating.getGameStats().getDisplayScore(),
-                    rating.getPlayCount(), rating.getWinCount(), rating.getLoseCount(),
-                    placements.get(rating.getRoomMember().getId())));
-            } else {
-                responseList.add(new RankingDto.GameRankingResponse(
-                    null,
-                    rating.getRoomMember().publicMemberId(),
-                    rating.getRoomMember().displayName(),
-                    rating.getRoomMember().profileImage(),
-                    rating.getGameStats().getDisplayScore(),
-                    rating.getPlayCount(), rating.getWinCount(), rating.getLoseCount(),
-                    placements.get(rating.getRoomMember().getId())));
-            }
+            responseList.add(GameRankingResponse.ofSeat(
+                rating.getPlayCount() > 0 ? currentRank++ : null,
+                rating.getRoomMember(),
+                rating.getGameStats().getDisplayScore(),
+                rating.getPlayCount(), rating.getWinCount(), rating.getLoseCount(),
+                placements.get(rating.getRoomMember().getId()), null));
         }
 
         return responseList;
@@ -100,11 +87,9 @@ public class RankingService {
         int currentRank = 1;
         for (PlayerGameRating rating : sorted) {
             boolean played = rating.getPlayCount() > 0;
-            responseList.add(new GameRankingResponse(
+            responseList.add(GameRankingResponse.ofSeat(
                 played ? currentRank++ : null,
-                rating.getRoomMember().publicMemberId(),
-                rating.getRoomMember().displayName(),
-                rating.getRoomMember().profileImage(),
+                rating.getRoomMember(),
                 rating.chipNet(),
                 rating.getPlayCount(), rating.getWinCount(), rating.getLoseCount(),
                 placements.get(rating.getRoomMember().getId()),
