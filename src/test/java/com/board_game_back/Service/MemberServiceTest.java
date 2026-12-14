@@ -53,9 +53,9 @@ class MemberServiceTest {
     }
 
     @Test
-    void 검색에서_본인과_나간_멤버_자리는_빠진다() {
+    void 검색에서_본인은_빠진다() {
         when(memberRepository.findByNicknameContainingIgnoreCase("앨")).thenReturn(List.of(
-            member(2, "앨리스", "USER"), member(3, "앨버트", "USER"), member(9, "나간 멤버 #9", Member.ROLE_LEFT)));
+            member(2, "앨리스", "USER"), member(3, "앨버트", "USER")));
 
         List<MemberDto.SearchItem> result = memberService.searchByNickname("앨", 3L);
 

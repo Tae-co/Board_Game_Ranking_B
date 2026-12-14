@@ -79,9 +79,9 @@ public class SeasonService {
         Map<Long, PlayerTally> tallies = new LinkedHashMap<>();
         for (MatchRecord match : matches) {
             for (MatchParticipant p : match.getParticipants()) {
-                Member member = p.getMember();
-                // 나간 사람의 기록은 '나간 멤버'로 남지만 상은 주지 않는다
-                if (member == null || member.isLeftPlaceholder()) continue;
+                // 나간 사람의 기록은 '나간 멤버'(회원 없는 자리)로 남지만 상은 주지 않는다
+                Member member = p.getRoomMember() != null ? p.getRoomMember().getMember() : null;
+                if (member == null) continue;
                 tallies.computeIfAbsent(member.getId(), id -> new PlayerTally(member))
                     .record(p.getPlacement(), p.getRatingChange());
             }
@@ -121,7 +121,7 @@ public class SeasonService {
         List<PlayerGameRating> sorted = playerGameRatingRepository.findByRoomIdsWithMinPlays(roomIds, MIN_LEADER_PLAYS)
             .stream()
             .sorted(Comparator.<PlayerGameRating>comparingDouble(r -> r.getGameStats().getDisplayScore()).reversed()
-                .thenComparing(r -> r.getMember().getId()))
+                .thenComparing(r -> r.getRoomMember().getMember().getId()))
             .toList();
 
         List<SeasonDto.Leader> leaders = new ArrayList<>();
@@ -129,7 +129,7 @@ public class SeasonService {
         for (PlayerGameRating r : sorted) {
             if (leaders.size() >= LEADER_SIZE) break;
             if (!usedGames.add(r.getBoardGame().getId())) continue;
-            Member member = r.getMember();
+            Member member = r.getRoomMember().getMember();
             leaders.add(new SeasonDto.Leader(
                 leaders.size() + 1, member.getId(), member.getNickname(), member.getProfileImage(),
                 Math.round(r.getGameStats().getDisplayScore()), r.getRoom().getName(), r.getBoardGame().getName()));
@@ -147,8 +147,8 @@ public class SeasonService {
         // 마지막 경기 승자 — 공동 1등이면 모두
         MatchRecord last = matches.get(matches.size() - 1);
         for (MatchParticipant p : last.getParticipants()) {
-            if (p.getPlacement() != 1 || p.getMember() == null || p.getMember().isLeftPlaceholder()) continue;
-            Member m = p.getMember();
+            Member m = p.getRoomMember() != null ? p.getRoomMember().getMember() : null;
+            if (p.getPlacement() != 1 || m == null) continue;
             awards.add(new SeasonDto.Award(
                 "LAST_WINNER", m.getId(), m.getNickname(), m.getProfileImage(), 0, last.getBoardGame().getName()));
         }

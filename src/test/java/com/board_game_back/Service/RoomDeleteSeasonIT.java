@@ -69,7 +69,7 @@ class RoomDeleteSeasonIT {
         RoomSeason season = roomSeasonRepository.findAll().stream()
             .filter(s -> s.getRoomId().equals(room.getId())).findFirst().orElseThrow();
         snapshotRepository.save(SeasonRankSnapshot.from(season.getId(), 1,
-            ratingRepository.findByMember_IdAndBoardGame_IdAndRoom_Id(host.getId(), game.getId(), room.getId()).orElseThrow()));
+            ratingRepository.findByRoomMember_Member_IdAndBoardGame_IdAndRoom_Id(host.getId(), game.getId(), room.getId()).orElseThrow()));
         assertThat(seasonsOf(room)).isNotEmpty();
         assertThat(snapshotsOf(room)).isNotEmpty();
         em.flush();

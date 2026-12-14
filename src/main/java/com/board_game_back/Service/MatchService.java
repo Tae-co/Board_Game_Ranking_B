@@ -78,24 +78,24 @@ public class MatchService {
         List<PlayerGameRating> gameRatings = new ArrayList<>();
 
         for (MatchDto.ParticipantRequest pr : request.participants()) {
-            Member member = memberRepository.findById(pr.memberId())
+            memberRepository.findById(pr.memberId())
                 .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));
 
             // 참가자는 반드시 이 방의 멤버여야 한다. 요청자만 검증하면 임의 memberId를
             // 참가자로 넣어 남의 레이팅을 조작할 수 있으므로 각 참가자도 검증한다. (#17)
-            roomMemberRepository.findByRoomIdAndMemberId(request.roomId(), pr.memberId())
+            RoomMember seat = roomMemberRepository.findByRoomIdAndMemberId(request.roomId(), pr.memberId())
                 .orElseThrow(() -> new AppException(ErrorCode.PARTICIPANT_NOT_ROOM_MEMBER));
 
-            PlayerGameRating gameRating = ratingRepository.findByMemberAndBoardGameAndRoom(member, game, room)
+            PlayerGameRating gameRating = ratingRepository.findByRoomMemberAndBoardGame(seat, game)
                 .orElseGet(() -> ratingRepository.save(
-                    PlayerGameRating.builder().member(member).boardGame(game).room(room).build()
+                    PlayerGameRating.builder().roomMember(seat).boardGame(game).room(room).build()
                 ));
 
             calcResults.add(new RatingCalculator.PlayerResult(
-                member.getId(), pr.placement(), gameRating.getPlayCount(), gameRating.getGameStats()
+                seat.getId(), pr.placement(), gameRating.getPlayCount(), gameRating.getGameStats()
             ));
 
-            MatchParticipant mp = new MatchParticipant(matchRecord, member, pr.placement());
+            MatchParticipant mp = new MatchParticipant(matchRecord, seat, pr.placement());
             if (pr.scoresJson() != null) mp.updateScoresJson(pr.scoresJson());
             applyChipRequest(mp, game, pr);
             participants.add(mp);
@@ -109,10 +109,7 @@ public class MatchService {
                 PlayerGameRating gameRating = gameRatings.get(i);
                 applyChipResult(participant, gameRating, matchRecord.getPlayedAt());
                 ratingRepository.save(gameRating);
-                responseList.add(new MatchDto.ResultResponse(
-                    participant.getMember().getId(), participant.getMember().getNickname(),
-                    participant.getPlacement(), participant.getRatingChange()
-                ));
+                responseList.add(resultResponse(participant));
             }
             matchRecordRepository.save(matchRecord);
             return responseList;
@@ -127,7 +124,7 @@ public class MatchService {
             MatchParticipant participant = participants.get(i);
             RatingCalculator.PlayerResult calcResult = calcResults.get(i);
             PlayerGameRating gameRating = gameRatings.get(i);
-            Member member = participant.getMember();
+            Member member = participant.getRoomMember().getMember();
 
             double ratingChange = calcResult.newStats.getDisplayScore()
                 - gameRating.getGameStats().getDisplayScore();
@@ -160,9 +157,7 @@ public class MatchService {
             if (memberChanged) memberRepository.save(member);
 
             ratingRepository.save(gameRating);
-            responseList.add(new MatchDto.ResultResponse(
-                member.getId(), member.getNickname(), participant.getPlacement(), ratingChange
-            ));
+            responseList.add(resultResponse(participant));
         }
 
         matchRecordRepository.save(matchRecord);
@@ -184,9 +179,9 @@ public class MatchService {
                 m.getPlayedAt().toString() + "Z",
                 m.getParticipants().stream()
                     .map(p -> new MatchDto.ParticipantHistoryResponse(
-                        p.getMember().getId(),
-                        p.getMember().getNickname(),
-                        p.getMember().getProfileImage(),
+                        p.getRoomMember().publicMemberId(),
+                        p.getRoomMember().displayName(),
+                        p.getRoomMember().profileImage(),
                         p.getPlacement(),
                         p.getRatingChange(),
                         p.getScoresJson()
@@ -214,12 +209,12 @@ public class MatchService {
 
         List<MatchParticipant> newParticipants = new ArrayList<>();
         for (MatchDto.ParticipantRequest pr : request.participants()) {
-            Member member = memberRepository.findById(pr.memberId())
+            memberRepository.findById(pr.memberId())
                 .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));
             // 기록과 같은 규칙: 방 멤버가 아닌 사람을 넣으면 남의 레이팅이 바뀐다 (#17)
-            roomMemberRepository.findByRoomIdAndMemberId(roomId, pr.memberId())
+            RoomMember seat = roomMemberRepository.findByRoomIdAndMemberId(roomId, pr.memberId())
                 .orElseThrow(() -> new AppException(ErrorCode.PARTICIPANT_NOT_ROOM_MEMBER));
-            MatchParticipant newMp = new MatchParticipant(match, member, pr.placement());
+            MatchParticipant newMp = new MatchParticipant(match, seat, pr.placement());
             if (pr.scoresJson() != null) newMp.updateScoresJson(pr.scoresJson());
             applyChipRequest(newMp, match.getBoardGame(), pr);
             newParticipants.add(newMp);
@@ -233,12 +228,14 @@ public class MatchService {
 
         List<MatchDto.ResultResponse> responseList = new ArrayList<>();
         for (MatchParticipant mp : match.getParticipants()) {
-            Member member = mp.getMember();
-            responseList.add(new MatchDto.ResultResponse(
-                member.getId(), member.getNickname(), mp.getPlacement(), mp.getRatingChange()
-            ));
+            responseList.add(resultResponse(mp));
         }
         return responseList;
+    }
+
+    private static MatchDto.ResultResponse resultResponse(MatchParticipant mp) {
+        RoomMember seat = mp.getRoomMember();
+        return new MatchDto.ResultResponse(seat.publicMemberId(), seat.displayName(), mp.getPlacement(), mp.getRatingChange());
     }
 
     @Transactional
@@ -289,10 +286,11 @@ public class MatchService {
 
         List<PlayerGameRating> allRatings = ratingRepository
             .findByRoomIdAndBoardGameIdOrderByGameStatsRatingDesc(roomId, boardGameId);
-        Map<Long, PlayerGameRating> ratingByMemberId = new HashMap<>();
+        // 자리(room_member)마다 한 줄. 나간 자리도 상대로 계산에 들어간다 — 빼면 남은 사람 점수가 바뀐다
+        Map<Long, PlayerGameRating> ratingBySeatId = new HashMap<>();
         for (PlayerGameRating gr : allRatings) {
             gr.reset();
-            ratingByMemberId.put(gr.getMember().getId(), gr);
+            ratingBySeatId.put(gr.getRoomMember().getId(), gr);
         }
 
         List<MatchRecord> matches = matchRecordRepository
@@ -308,9 +306,9 @@ public class MatchService {
 
             if (game.isChipGame()) {
                 for (MatchParticipant mp : match.getParticipants()) {
-                    PlayerGameRating gr = ratingByMemberId.computeIfAbsent(mp.getMember().getId(), id ->
+                    PlayerGameRating gr = ratingBySeatId.computeIfAbsent(mp.getRoomMember().getId(), id ->
                         ratingRepository.save(PlayerGameRating.builder()
-                            .member(mp.getMember()).boardGame(game).room(room).build()));
+                            .roomMember(mp.getRoomMember()).boardGame(game).room(room).build()));
                     applyChipResult(mp, gr, match.getPlayedAt());
                 }
                 continue;
@@ -320,14 +318,14 @@ public class MatchService {
             List<MatchParticipant> participants = match.getParticipants();
 
             for (MatchParticipant mp : participants) {
-                Long memberId = mp.getMember().getId();
-                PlayerGameRating gr = ratingByMemberId.computeIfAbsent(memberId, id -> {
+                Long seatId = mp.getRoomMember().getId();
+                PlayerGameRating gr = ratingBySeatId.computeIfAbsent(seatId, id -> {
                     PlayerGameRating nr = PlayerGameRating.builder()
-                        .member(mp.getMember()).boardGame(game).room(room).build();
+                        .roomMember(mp.getRoomMember()).boardGame(game).room(room).build();
                     return ratingRepository.save(nr);
                 });
                 calcResults.add(new RatingCalculator.PlayerResult(
-                    memberId, mp.getPlacement(), gr.getPlayCount(), gr.getGameStats()
+                    seatId, mp.getPlacement(), gr.getPlayCount(), gr.getGameStats()
                 ));
             }
 
@@ -339,8 +337,7 @@ public class MatchService {
             for (int i = 0; i < participants.size(); i++) {
                 MatchParticipant mp = participants.get(i);
                 RatingCalculator.PlayerResult result = calcResults.get(i);
-                Long memberId = mp.getMember().getId();
-                PlayerGameRating gr = ratingByMemberId.get(memberId);
+                PlayerGameRating gr = ratingBySeatId.get(mp.getRoomMember().getId());
 
                 double ratingChange = result.newStats.getDisplayScore() - gr.getGameStats().getDisplayScore();
                 mp.updateRatingChange(ratingChange);
@@ -353,17 +350,17 @@ public class MatchService {
             }
         }
 
-        ratingRepository.saveAll(ratingByMemberId.values());
+        ratingRepository.saveAll(ratingBySeatId.values());
 
-        Set<Long> currentMemberIds = roomMemberRepository.findByRoomId(roomId)
-            .stream().map(rm -> rm.getMember().getId()).collect(Collectors.toSet());
-        List<PlayerGameRating> leftMemberRatings = ratingByMemberId.values().stream()
-            .filter(gr -> !currentMemberIds.contains(gr.getMember().getId()))
+        // 나간 자리의 점수 줄은 랭킹에 안 나오므로 지운다 (계산에는 위에서 이미 썼다)
+        List<PlayerGameRating> leftSeatRatings = ratingBySeatId.values().stream()
+            .filter(gr -> gr.getRoomMember().isLeft())
             .collect(Collectors.toList());
-        if (!leftMemberRatings.isEmpty()) ratingRepository.deleteAll(leftMemberRatings);
+        if (!leftSeatRatings.isEmpty()) ratingRepository.deleteAll(leftSeatRatings);
 
-        for (PlayerGameRating gr : ratingByMemberId.values()) {
-            Member member = gr.getMember();
+        for (PlayerGameRating gr : ratingBySeatId.values()) {
+            Member member = gr.getRoomMember().getMember();
+            if (member == null) continue; // 나간 자리: 전체 랭킹을 가질 회원이 없다
             // 칩 게임 잔고는 Elo가 아니라 전체 랭킹에 섞지 않는다.
             List<PlayerGameRating> allPlayed = ratingRepository.findPlayedEloByMemberId(member.getId());
             allPlayed.stream()

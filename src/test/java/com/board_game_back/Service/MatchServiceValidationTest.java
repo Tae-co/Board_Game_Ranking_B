@@ -77,10 +77,11 @@ class MatchServiceValidationTest {
             ReflectionTestUtils.setField(member, "id", id);
             when(memberRepository.findById(id)).thenReturn(Optional.of(member));
             MemberRole role = id == HOST_ID ? MemberRole.HOST : MemberRole.MEMBER;
-            when(roomMemberRepository.findByRoomIdAndMemberId(ROOM_ID, id))
-                .thenReturn(Optional.of(new RoomMember(room, member, role)));
-            when(ratingRepository.findByMemberAndBoardGameAndRoom(member, catan, room))
-                .thenReturn(Optional.of(PlayerGameRating.builder().member(member).boardGame(catan).room(room).build()));
+            RoomMember seat = new RoomMember(room, member, role);
+            ReflectionTestUtils.setField(seat, "id", 100 + id);
+            when(roomMemberRepository.findByRoomIdAndMemberId(ROOM_ID, id)).thenReturn(Optional.of(seat));
+            when(ratingRepository.findByRoomMemberAndBoardGame(seat, catan))
+                .thenReturn(Optional.of(PlayerGameRating.builder().roomMember(seat).boardGame(catan).room(room).build()));
         }
         Member outsider = Member.builder().nickname("밖").build();
         ReflectionTestUtils.setField(outsider, "id", OUTSIDER_ID);

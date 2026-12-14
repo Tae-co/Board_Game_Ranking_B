@@ -80,27 +80,27 @@ class RoomServiceUpdateRatingTest {
     private PlayerGameRating rating(long gameId) {
         BoardGame game = BoardGame.builder().name("g" + gameId).build();
         ReflectionTestUtils.setField(game, "id", gameId);
-        return PlayerGameRating.builder().member(target).boardGame(game).room(room).build();
+        return PlayerGameRating.builder().roomMember(new RoomMember(room, target, MemberRole.MEMBER)).boardGame(game).room(room).build();
     }
 
     @Test
     void 방의_게임_점수_줄만_바꾼다_다른_게임_줄이_남아_있어도() {
         PlayerGameRating roomGame = rating(GAME_ID);
-        when(playerGameRatingRepository.findByMember_IdAndBoardGame_IdAndRoom_Id(TARGET, GAME_ID, ROOM_ID))
+        when(playerGameRatingRepository.findByRoomMember_Member_IdAndBoardGame_IdAndRoom_Id(TARGET, GAME_ID, ROOM_ID))
             .thenReturn(Optional.of(roomGame));
 
         roomService.updateMemberRating(ROOM_ID, TARGET, HOST, 620);
 
         assertThat(roomGame.getGameStats().getRating()).isEqualTo(620);
         verify(playerGameRatingRepository).save(roomGame);
-        verify(playerGameRatingRepository, never()).findByMember_IdAndRoom_Id(anyLong(), anyLong());
+        verify(playerGameRatingRepository, never()).findByRoomMember_Member_IdAndRoom_Id(anyLong(), anyLong());
     }
 
     @Test
     void 게임이_없는_옛날_방은_멤버와_방으로_찾는다() {
         ReflectionTestUtils.setField(room, "boardGameId", null);
         PlayerGameRating only = rating(GAME_ID);
-        when(playerGameRatingRepository.findByMember_IdAndRoom_Id(TARGET, ROOM_ID)).thenReturn(Optional.of(only));
+        when(playerGameRatingRepository.findByRoomMember_Member_IdAndRoom_Id(TARGET, ROOM_ID)).thenReturn(Optional.of(only));
 
         roomService.updateMemberRating(ROOM_ID, TARGET, HOST, 450);
 
@@ -109,7 +109,7 @@ class RoomServiceUpdateRatingTest {
 
     @Test
     void 방의_게임_점수_줄이_없으면_거절한다() {
-        when(playerGameRatingRepository.findByMember_IdAndBoardGame_IdAndRoom_Id(TARGET, GAME_ID, ROOM_ID))
+        when(playerGameRatingRepository.findByRoomMember_Member_IdAndBoardGame_IdAndRoom_Id(TARGET, GAME_ID, ROOM_ID))
             .thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> roomService.updateMemberRating(ROOM_ID, TARGET, HOST, 600))

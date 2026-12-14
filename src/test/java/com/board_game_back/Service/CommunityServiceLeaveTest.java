@@ -75,15 +75,6 @@ class CommunityServiceLeaveTest {
     }
 
     @Test
-    void 경기_기록이_없으면_나간_멤버_계정을_만들지_않는다() {
-        when(communityMemberRepository.existsByCommunityIdAndMemberId(COMMUNITY_ID, MEMBER_ID)).thenReturn(true);
-
-        communityService.leaveCommunity(COMMUNITY_ID, MEMBER_ID);
-
-        verify(roomService, never()).createLeftPlaceholder();
-    }
-
-    @Test
     void 소유자는_나갈_수_없다() {
         assertThatThrownBy(() -> communityService.leaveCommunity(COMMUNITY_ID, OWNER_ID))
             .isInstanceOf(AppException.class)
