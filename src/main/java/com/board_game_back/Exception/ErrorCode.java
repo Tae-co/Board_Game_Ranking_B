@@ -78,7 +78,6 @@ public enum ErrorCode {
     ROOM_OWNER_ONLY_DELETE_MATCH(HttpStatus.FORBIDDEN, "방장만 삭제할 수 있습니다."),
     CHIP_DELTA_REQUIRED(HttpStatus.BAD_REQUEST, "칩 손익을 입력해주세요."),
     BUY_INS_INVALID(HttpStatus.BAD_REQUEST, "바이인 횟수는 1 이상이어야 합니다."),
-    MATCH_NEEDS_MEMBER(HttpStatus.BAD_REQUEST, "회원을 한 명 이상 골라 주세요."),
 
     // ── 게스트 ──
     GUEST_NOT_IN_CHIP_GAME(HttpStatus.BAD_REQUEST, "칩 게임에는 게스트를 넣을 수 없습니다."),

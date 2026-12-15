@@ -253,7 +253,6 @@ public class MatchService {
             if (seat.isGuest() && game.isChipGame()) throw new AppException(ErrorCode.GUEST_NOT_IN_CHIP_GAME);
             seats.add(seat);
         }
-        if (seats.stream().allMatch(RoomMember::isGuest)) throw new AppException(ErrorCode.MATCH_NEEDS_MEMBER);
         return seats;
     }
 
