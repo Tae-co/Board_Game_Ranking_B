@@ -172,11 +172,19 @@ class GuestSeatIT {
     }
 
     @Test
-    void 게스트만으로는_기록할_수_없다() {
+    void 게스트끼리만_한_판도_기록되고_기록한_멤버_점수는_그대로() {
         seed(RatingType.ELO);
         GuestDto.Response a = guestService.addGuest(room.getId(), "민수", host.getId());
         GuestDto.Response b = guestService.addGuest(room.getId(), "영희", host.getId());
-        assertError(() -> record(byGuest(a, 1), byGuest(b, 2)), ErrorCode.MATCH_NEEDS_MEMBER);
+        List<MatchDto.ResultResponse> results = record(byGuest(a, 1), byGuest(b, 2));
+
+        assertThat(results).allMatch(MatchDto.ResultResponse::guest);
+        // 둘 다 시작 500이라 진 쪽은 하한에 걸려 0, 이긴 쪽만 오른다
+        assertThat(results).extracting(MatchDto.ResultResponse::ratingChange).containsExactly(187.5, 0.0);
+        Map<String, GameRankingResponse> rows = ranking();
+        assertThat(rows.get("민수").rating()).isGreaterThan(rows.get("영희").rating());
+        assertThat(rows.get("민수").playCount()).isEqualTo(1);
+        assertThat(rows).doesNotContainKey(host.getNickname());
     }
 
     @Test
