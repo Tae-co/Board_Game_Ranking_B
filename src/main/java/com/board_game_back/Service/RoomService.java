@@ -15,6 +15,7 @@ import com.board_game_back.Repository.BoardGameRepository;
 import com.board_game_back.Repository.CommunityAdminRepository;
 import com.board_game_back.Repository.CommunityMemberRepository;
 import com.board_game_back.Repository.CommunityRepository;
+import com.board_game_back.Repository.GuestClaimRepository;
 import com.board_game_back.Repository.MatchParticipantRepository;
 import com.board_game_back.Repository.MatchRecordRepository;
 import com.board_game_back.Repository.MemberRepository;
@@ -52,6 +53,7 @@ public class RoomService {
     private final RoomSeasonService roomSeasonService;
     private final SeasonRankSnapshotRepository seasonRankSnapshotRepository;
     private final RoomSeasonRepository roomSeasonRepository;
+    private final GuestClaimRepository guestClaimRepository;
 
     @Transactional
     public Room createRoom(String roomName, Long memberId, Long boardGameId, Long communityId,
@@ -201,6 +203,8 @@ public class RoomService {
 
         // 점수 줄은 랭킹에만 쓰이므로 지운다. 재계산은 경기 줄로 다시 만든다 (나간 자리도 상대로 계산)
         playerGameRatingRepository.deleteByRoomMember_Id(rm.getId());
+        // 대기 요청은 승인할 수 없게 되고, 거절 안내는 다시 들어온 새 자리에 보이면 안 된다
+        guestClaimRepository.deleteUnapprovedByRoomIdAndRequester(roomId, memberId);
         boolean hasRecords = matchParticipantRepository.existsByRoomMember_Id(rm.getId())
             || seasonRankSnapshotRepository.existsByRoomMemberId(rm.getId());
         if (hasRecords) {

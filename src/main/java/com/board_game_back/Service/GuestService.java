@@ -76,6 +76,8 @@ public class GuestService {
         String name = rawName == null ? null : rawName.trim();
         if (!NicknameRules.isValid(name)) throw new AppException(ErrorCode.GUEST_NAME_INVALID);
         if (roomMemberRepository.existsGuestName(roomId, name)) throw new AppException(ErrorCode.GUEST_NAME_TAKEN);
+        // 랭킹에 같은 이름이 둘 나오면 누가 회원인지 헷갈린다
+        if (roomMemberRepository.existsMemberNickname(roomId, name)) throw new AppException(ErrorCode.GUEST_NAME_IS_MEMBER);
 
         RoomMember guest = roomMemberRepository.save(RoomMember.guest(room, name, requesterId));
         return toResponse(guest, Stats.EMPTY, false);
@@ -140,6 +142,8 @@ public class GuestService {
         claim.decide(true, deciderId);
         roomMemberRepository.save(guest);
         guestClaimRepository.save(claim);
+        // 같은 사람이 다른 게스트에도 요청했으면 이제 승인할 수 없다(이미 기록이 생김) — 남겨 두면 그 게스트를 다른 사람이 요청 못 한다
+        guestClaimRepository.deletePendingByRoomIdAndRequester(roomId, claimer.getId());
         // 넘겨받은 게임방 점수가 회원의 최고점이면 전체 랭킹·티어에도 바로 반영한다
         matchService.refreshOverall(claimer);
     }

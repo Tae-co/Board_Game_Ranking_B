@@ -313,4 +313,58 @@ class GuestSeatIT {
         assertThat(roomMemberRepository.findById(g.roomMemberId())).isEmpty();
         assertThat(guestClaimRepository.findById(claim.claimId())).isEmpty();
     }
+
+    @Test
+    void 게스트_이름이_게임방_멤버_닉네임과_같으면_막힌다() {
+        seed(RatingType.ELO);
+        assertError(() -> guestService.addGuest(room.getId(), friend.getNickname().toUpperCase(), host.getId()),
+            ErrorCode.GUEST_NAME_IS_MEMBER);
+        // 게임방을 나간 사람의 닉네임은 쓸 수 있다
+        roomService.leaveRoom(room.getId(), friend.getId(), friend.getId());
+        assertThat(guestService.addGuest(room.getId(), friend.getNickname(), host.getId()).name()).isEqualTo(friend.getNickname());
+    }
+
+    @Test
+    void 한_요청을_승인하면_같은_사람의_다른_대기_요청은_지워지고_그_게스트는_다른_사람이_요청할_수_있다() {
+        seed(RatingType.ELO);
+        GuestDto.Response g1 = guestService.addGuest(room.getId(), "민수", host.getId());
+        GuestDto.Response g2 = guestService.addGuest(room.getId(), "영희", host.getId());
+        Member late = newcomer();
+        GuestDto.ClaimResponse c1 = guestService.requestClaim(room.getId(), g1.guestId(), late.getId());
+        GuestDto.ClaimResponse c2 = guestService.requestClaim(room.getId(), g2.guestId(), late.getId());
+
+        guestService.approveClaim(room.getId(), c1.claimId(), host.getId());
+        em.flush();
+        em.clear(); // 일괄 삭제는 영속성 캐시를 거치지 않는다
+
+        assertThat(guestClaimRepository.findById(c1.claimId())).isPresent();
+        assertThat(guestClaimRepository.findById(c2.claimId())).isEmpty();
+        assertThat(guestService.getClaims(room.getId(), host.getId()).pending()).isEmpty();
+        Member other = newcomer();
+        guestService.requestClaim(room.getId(), g2.guestId(), other.getId());
+    }
+
+    @Test
+    void 게임방을_나갔다_다시_들어오면_예전_요청과_거절_안내가_안_보인다() {
+        seed(RatingType.ELO);
+        GuestDto.Response g1 = guestService.addGuest(room.getId(), "민수", host.getId());
+        GuestDto.Response g2 = guestService.addGuest(room.getId(), "영희", host.getId());
+        Member late = newcomer();
+        GuestDto.ClaimResponse rejected = guestService.requestClaim(room.getId(), g1.guestId(), late.getId());
+        guestService.rejectClaim(room.getId(), rejected.claimId(), host.getId());
+        assertThat(guestService.getClaims(room.getId(), late.getId()).mine().status()).isEqualTo("REJECTED");
+
+        // 강퇴됐다 다시 들어옴
+        roomService.leaveRoom(room.getId(), late.getId(), host.getId());
+        roomService.joinRoom(room.getInviteCode(), late.getId());
+        assertThat(guestService.getClaims(room.getId(), late.getId()).mine()).isNull();
+
+        // 나가기 전에 걸어 둔 대기 요청도 지워져 다른 사람이 그 게스트를 요청할 수 있다
+        GuestDto.ClaimResponse pending = guestService.requestClaim(room.getId(), g2.guestId(), late.getId());
+        roomService.leaveRoom(room.getId(), late.getId(), late.getId());
+        em.flush();
+        em.clear();
+        assertThat(guestClaimRepository.findById(pending.claimId())).isEmpty();
+        guestService.requestClaim(room.getId(), g2.guestId(), newcomer().getId());
+    }
 }
