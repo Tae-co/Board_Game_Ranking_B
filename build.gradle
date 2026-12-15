@@ -62,7 +62,8 @@ tasks.named('test') {
     // 테스트는 항상 로컬 Supabase(supabase start)에 붙는다. application.properties가 불러오는
     // .env.local엔 운영 주소가 있어, 이게 없으면 Spring 테스트가 운영 DB에 붙는다 (2026-11-10).
     // 시스템 프로퍼티가 .env.local보다 우선한다. 빠지면 TestDatabaseGuard가 연결 전에 멈춘다.
-    systemProperty 'spring.datasource.url', 'jdbc:postgresql://127.0.0.1:54322/postgres'
+    // TEST_DB_NAME으로 같은 로컬 컨테이너의 다른 DB를 쓸 수 있다 (브랜치마다 마이그레이션이 다를 때). 주소는 늘 로컬
+    systemProperty 'spring.datasource.url', "jdbc:postgresql://127.0.0.1:54322/${System.getenv('TEST_DB_NAME') ?: 'postgres'}"
     systemProperty 'spring.datasource.username', 'postgres'
     systemProperty 'spring.datasource.password', 'postgres'
     systemProperty 'supabase.url', 'http://127.0.0.1:54321'

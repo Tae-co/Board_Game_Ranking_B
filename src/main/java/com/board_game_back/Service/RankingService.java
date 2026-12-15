@@ -35,11 +35,11 @@ public class RankingService {
 
             responseList.add(new RankingDto.GameRankingResponse(
                 currentRank++,
-                rating.getMember().getId(),
-                rating.getMember().getNickname(),
-                rating.getMember().getProfileImage(),
+                rating.getRoomMember().publicMemberId(),
+                rating.getRoomMember().displayName(),
+                rating.getRoomMember().profileImage(),
                 rating.getGameStats().getDisplayScore(),
-                rating.getPlayCount(), rating.getWinCount(), rating.getLoseCount(), null
+                rating.getPlayCount(), rating.getWinCount(), rating.getLoseCount(), null, null, null, false
             ));
         }
 
@@ -50,7 +50,7 @@ public class RankingService {
         List<PlayerGameRating> ratings = ratingRepository.findByRoomIdAndBoardGameIdOrderByPlayedThenDisplayScore(
             roomId, boardGameId);
         // 점수와 같은 범위(현재 시즌)의 경기만 센다. null = 리셋된 적 없는 방 → 전 기간
-        Map<Long, List<Integer>> placements = participantRepository.placementCountsByMember(
+        Map<Long, List<Integer>> placements = participantRepository.placementCountsBySeat(
             roomId, boardGameId, roomSeasonService.currentSeasonStartUtc(roomId), null);
 
         boolean chipGame = boardGameRepository.findById(boardGameId).map(g -> g.isChipGame()).orElse(false);
@@ -62,25 +62,12 @@ public class RankingService {
         int currentRank = 1;
 
         for (PlayerGameRating rating : ratings) {
-            if (rating.getPlayCount() > 0) {
-                responseList.add(new RankingDto.GameRankingResponse(
-                    currentRank++,
-                    rating.getMember().getId(),
-                    rating.getMember().getNickname(),
-                    rating.getMember().getProfileImage(),
-                    rating.getGameStats().getDisplayScore(),
-                    rating.getPlayCount(), rating.getWinCount(), rating.getLoseCount(),
-                    placements.get(rating.getMember().getId())));
-            } else {
-                responseList.add(new RankingDto.GameRankingResponse(
-                    null,
-                    rating.getMember().getId(),
-                    rating.getMember().getNickname(),
-                    rating.getMember().getProfileImage(),
-                    rating.getGameStats().getDisplayScore(),
-                    rating.getPlayCount(), rating.getWinCount(), rating.getLoseCount(),
-                    placements.get(rating.getMember().getId())));
-            }
+            responseList.add(GameRankingResponse.ofSeat(
+                rating.getPlayCount() > 0 ? currentRank++ : null,
+                rating.getRoomMember(),
+                rating.getGameStats().getDisplayScore(),
+                rating.getPlayCount(), rating.getWinCount(), rating.getLoseCount(),
+                placements.get(rating.getRoomMember().getId()), null));
         }
 
         return responseList;
@@ -100,14 +87,12 @@ public class RankingService {
         int currentRank = 1;
         for (PlayerGameRating rating : sorted) {
             boolean played = rating.getPlayCount() > 0;
-            responseList.add(new GameRankingResponse(
+            responseList.add(GameRankingResponse.ofSeat(
                 played ? currentRank++ : null,
-                rating.getMember().getId(),
-                rating.getMember().getNickname(),
-                rating.getMember().getProfileImage(),
+                rating.getRoomMember(),
                 rating.chipNet(),
                 rating.getPlayCount(), rating.getWinCount(), rating.getLoseCount(),
-                placements.get(rating.getMember().getId()),
+                placements.get(rating.getRoomMember().getId()),
                 rating.getRebuyCount()));
         }
         return responseList;

@@ -16,6 +16,7 @@ import com.board_game_back.Repository.MemberRepository;
 import com.board_game_back.Repository.PlayerGameRatingRepository;
 import com.board_game_back.Repository.RoomMemberRepository;
 import com.board_game_back.Repository.RoomRepository;
+import com.board_game_back.Repository.GuestClaimRepository;
 import com.board_game_back.Repository.SeasonRankSnapshotRepository;
 import java.util.List;
 import java.util.Optional;
@@ -49,6 +50,7 @@ class RoomServiceLeaveRoomTest {
     @Mock private CommunityMemberRepository communityMemberRepository;
     @Mock private CommunityRepository communityRepository;
     @Mock private SeasonRankSnapshotRepository seasonRankSnapshotRepository;
+    @Mock private GuestClaimRepository guestClaimRepository;
 
     @InjectMocks private RoomService roomService;
 

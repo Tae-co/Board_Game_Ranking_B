@@ -20,7 +20,7 @@ import lombok.NoArgsConstructor;
  * 두 값을 하나로 뭉개므로 역산이 불가능하다. 롤오버는 한 달에 한 번 자동으로 돌기 때문에
  * 잘못 돌았다는 걸 알았을 때는 이미 늦고, 원본 두 값이 없으면 되돌릴 방법이 아예 없다.
  *
- * <p><b>Room·Member를 연관관계로 잡지 않은 이유:</b> 방이나 멤버가 삭제돼도 시즌 기록은
+ * <p><b>Room·RoomMember를 연관관계로 잡지 않은 이유:</b> 방이나 자리가 삭제돼도 시즌 기록은
  * 남아야 한다. FK가 없으므로 고아 행이 생길 수 있고, 조회하는 쪽에서 필터한다.
  *
  * <p><b>생성은 {@link #from} 하나로만 한다.</b> displayScore를 μ·σ와 따로 받으면
@@ -55,8 +55,8 @@ public class SeasonRankSnapshot {
     @Column(name = "board_game_id", nullable = false)
     private Long boardGameId;
 
-    @Column(name = "member_id", nullable = false)
-    private Long memberId;
+    @Column(name = "room_member_id", nullable = false)
+    private Long roomMemberId; // 게임방 자리 (V27). 나간 자리면 「나간 멤버」로 보인다
 
     @Column(name = "rank", nullable = false)
     private int rank;
@@ -85,7 +85,7 @@ public class SeasonRankSnapshot {
 
     /**
      * 리셋 직전의 {@link PlayerGameRating}을 그대로 사진 찍는다.
-     * room·boardGame·member·μ·σ·표시 점수·전적을 한 객체에서 뽑으므로 값이 어긋날 수 없다.
+     * room·boardGame·자리·μ·σ·표시 점수·전적을 한 객체에서 뽑으므로 값이 어긋날 수 없다.
      *
      * @param rank 같은 방·게임 안에서의 순위 (1부터)
      */
@@ -96,7 +96,7 @@ public class SeasonRankSnapshot {
         snapshot.roomSeasonId = roomSeasonId;
         snapshot.roomId = rating.getRoom().getId();
         snapshot.boardGameId = rating.getBoardGame().getId();
-        snapshot.memberId = rating.getMember().getId();
+        snapshot.roomMemberId = rating.getRoomMember().getId();
         snapshot.rank = rank;
         snapshot.displayScore = rating.rankingScore();
         snapshot.mu = stats.getRating();

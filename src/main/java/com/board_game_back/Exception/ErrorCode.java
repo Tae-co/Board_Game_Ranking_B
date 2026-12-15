@@ -28,6 +28,7 @@ public enum ErrorCode {
 
     // ── 커뮤니티 ──
     COMMUNITY_NOT_FOUND(HttpStatus.BAD_REQUEST, "존재하지 않는 커뮤니티입니다."),
+    COMMUNITY_NAME_REQUIRED(HttpStatus.BAD_REQUEST, "커뮤니티 이름을 입력해주세요."),
     INVALID_INVITE_CODE(HttpStatus.BAD_REQUEST, "유효하지 않은 초대 코드입니다."),
     NOT_COMMUNITY_MEMBER(HttpStatus.BAD_REQUEST, "이 커뮤니티의 멤버가 아닙니다."),
     COMMUNITY_ADMIN_ONLY_EDIT(HttpStatus.FORBIDDEN, "커뮤니티 어드민만 수정할 수 있습니다."),
@@ -47,10 +48,10 @@ public enum ErrorCode {
     // ── 방(그룹) ──
     ROOM_NOT_FOUND(HttpStatus.BAD_REQUEST, "존재하지 않는 방입니다."),
     ROOM_NAME_REQUIRED(HttpStatus.BAD_REQUEST, "방 이름은 비워둘 수 없습니다."),
-    NOT_ROOM_MEMBER(HttpStatus.BAD_REQUEST, "방 멤버가 아닙니다."),
+    NOT_ROOM_MEMBER(HttpStatus.FORBIDDEN, "방 멤버가 아닙니다."),
     TARGET_NOT_ROOM_MEMBER(HttpStatus.BAD_REQUEST, "해당 방의 멤버가 아닙니다."),
-    ROOM_OWNER_ONLY_EDIT(HttpStatus.CONFLICT, "방장만 수정할 수 있습니다."),
-    ROOM_OWNER_ONLY_EDIT_SCORE(HttpStatus.CONFLICT, "방장만 점수를 수정할 수 있습니다."),
+    ROOM_OWNER_ONLY_EDIT(HttpStatus.FORBIDDEN, "방장만 수정할 수 있습니다."),
+    ROOM_OWNER_ONLY_EDIT_SCORE(HttpStatus.FORBIDDEN, "방장만 점수를 수정할 수 있습니다."),
     ROOM_OWNER_ONLY_KICK(HttpStatus.FORBIDDEN, "방장만 멤버를 강퇴할 수 있습니다."),
     ROOM_OWNER_ONLY_DELETE(HttpStatus.FORBIDDEN, "방장만 방을 삭제할 수 있습니다."),
     RATING_NOT_FOUND(HttpStatus.BAD_REQUEST, "해당 멤버의 점수 정보가 없습니다."),
@@ -77,6 +78,18 @@ public enum ErrorCode {
     ROOM_OWNER_ONLY_DELETE_MATCH(HttpStatus.FORBIDDEN, "방장만 삭제할 수 있습니다."),
     CHIP_DELTA_REQUIRED(HttpStatus.BAD_REQUEST, "칩 손익을 입력해주세요."),
     BUY_INS_INVALID(HttpStatus.BAD_REQUEST, "바이인 횟수는 1 이상이어야 합니다."),
+
+    // ── 게스트 ──
+    GUEST_NOT_IN_CHIP_GAME(HttpStatus.BAD_REQUEST, "칩 게임에는 게스트를 넣을 수 없습니다."),
+    GUEST_NAME_INVALID(HttpStatus.BAD_REQUEST, "게스트 이름은 2~20자, 글자·숫자·이모지·띄어쓰기만 쓸 수 있습니다."),
+    GUEST_NAME_TAKEN(HttpStatus.CONFLICT, "이 게임방에 이미 있는 게스트입니다."),
+    GUEST_NAME_IS_MEMBER(HttpStatus.CONFLICT, "이 게임방 멤버와 같은 이름입니다."),
+    GUEST_NOT_FOUND(HttpStatus.NOT_FOUND, "게스트를 찾을 수 없습니다."),
+    GUEST_CLAIM_PENDING(HttpStatus.CONFLICT, "다른 사람이 이미 요청 중인 게스트입니다."),
+    GUEST_CLAIM_ALREADY_PLAYED(HttpStatus.CONFLICT, "이 게임방에서 이미 게임을 해서 기록을 가져올 수 없습니다."),
+    GUEST_CLAIM_NOT_FOUND(HttpStatus.NOT_FOUND, "요청을 찾을 수 없습니다."),
+    GUEST_CLAIM_ALREADY_DECIDED(HttpStatus.CONFLICT, "이미 처리된 요청입니다."),
+    GUEST_CLAIM_ADMIN_ONLY(HttpStatus.FORBIDDEN, "커뮤니티 어드민만 처리할 수 있습니다."),
 
     // ── 게임(점수판) ──
     GAME_NOT_FOUND(HttpStatus.NOT_FOUND, "존재하지 않는 게임입니다."),

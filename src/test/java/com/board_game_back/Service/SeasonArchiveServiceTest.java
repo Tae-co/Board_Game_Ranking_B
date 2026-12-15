@@ -12,14 +12,16 @@ import com.board_game_back.DTO.RankingDto;
 import com.board_game_back.DTO.SeasonDto;
 import com.board_game_back.Entity.BoardGame;
 import com.board_game_back.Entity.Member;
+import com.board_game_back.Entity.MemberRole;
 import com.board_game_back.Entity.PlayerGameRating;
 import com.board_game_back.Entity.Room;
+import com.board_game_back.Entity.RoomMember;
 import com.board_game_back.Entity.RoomSeason;
 import com.board_game_back.Entity.SeasonRankSnapshot;
 import com.board_game_back.Repository.BoardGameRepository;
 import com.board_game_back.Repository.MatchParticipantRepository;
 import com.board_game_back.Repository.MatchRecordRepository;
-import com.board_game_back.Repository.MemberRepository;
+import com.board_game_back.Repository.RoomMemberRepository;
 import com.board_game_back.Repository.RoomRepository;
 import com.board_game_back.Repository.RoomSeasonRepository;
 import com.board_game_back.Repository.SeasonRankSnapshotRepository;
@@ -53,7 +55,7 @@ class SeasonArchiveServiceTest {
     @Mock private MatchRecordRepository matchRecordRepository;
     @Mock private MatchParticipantRepository participantRepository;
     @Mock private RoomRepository roomRepository;
-    @Mock private MemberRepository memberRepository;
+    @Mock private RoomMemberRepository roomMemberRepository;
     @Mock private BoardGameRepository boardGameRepository;
     @Mock private SeasonBoundaryService boundaryService;
 
@@ -364,9 +366,9 @@ class SeasonArchiveServiceTest {
     }
 
     private void givenMembersExist(PlayerGameRating... ratings) {
-        List<Member> found = new ArrayList<>();
-        for (PlayerGameRating rating : ratings) found.add(rating.getMember());
-        when(memberRepository.findAllById(anyCollection())).thenReturn(found);
+        List<RoomMember> found = new ArrayList<>();
+        for (PlayerGameRating rating : ratings) found.add(rating.getRoomMember());
+        when(roomMemberRepository.findAllWithMemberByIdIn(anyCollection())).thenReturn(found);
     }
 
     private void givenRoomAndGameNamesExist() {
@@ -394,8 +396,10 @@ class SeasonArchiveServiceTest {
         Member member = Member.builder().nickname(nickname).build();
         ReflectionTestUtils.setField(member, "id", memberId);
 
+        RoomMember seat = new RoomMember(room, member, MemberRole.MEMBER);
+        ReflectionTestUtils.setField(seat, "id", memberId); // 자리 id = 회원 id로 두어 검증을 읽기 쉽게
         PlayerGameRating rating = PlayerGameRating.builder()
-            .member(member).boardGame(카탄).room(room).build();
+            .roomMember(seat).boardGame(카탄).room(room).build();
         rating.getGameStats().update(score, 0.0, 0.0);
         for (int i = 0; i < playCount; i++) rating.addPlayCount();
         for (int i = 0; i < winCount; i++) rating.addWinCount();

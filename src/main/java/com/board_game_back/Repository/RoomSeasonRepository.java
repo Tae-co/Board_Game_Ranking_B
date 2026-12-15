@@ -13,6 +13,9 @@ import org.springframework.data.repository.query.Param;
 
 public interface RoomSeasonRepository extends JpaRepository<RoomSeason, Long> {
 
+    /** 게임방 삭제: room_id에 FK가 없어 같이 지운다 */
+    void deleteByRoomId(Long roomId);
+
     /** 진행 중 시즌. 방당 하나 (uq_room_season_open). */
     Optional<RoomSeason> findByRoomIdAndClosedAtIsNull(Long roomId);
 

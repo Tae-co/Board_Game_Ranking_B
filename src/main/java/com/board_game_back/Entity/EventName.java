@@ -36,6 +36,11 @@ public enum EventName {
     SCORE_SHEET_FEEDBACK_OPENED,
     SCORE_SHEET_FEEDBACK_SENT,
 
+    // 연습 가이드: 저장하지 않는 시뮬레이션이라 연습 중 다른 이벤트는 전부 버려진다.
+    // 이 쌍만 통과시켜 "연습을 해 본 사람이 실제로 모임을 시작하는가"를 잰다
+    PRACTICE_STARTED,
+    PRACTICE_COMPLETED,     // 연습 마지막 단계에 도착했다 (중간에 나가기는 포함하지 않는다)
+
     // 바이럴 퍼널: 공유 → 초대받은 사람의 랜딩 → 가입
     INVITE_SHARED,          // 공유 시트를 실제로 띄웠다. 화면 진입이 아니라 행동이다
     INVITE_LANDING_OPENED,  // 초대받은 사람이 링크를 열었다 (로그인 전이라 member_id는 NULL)
@@ -49,6 +54,13 @@ public enum EventName {
     SEASON_RESULT_OPENED,   // 시즌이 끝난 뒤 결과를 보러 들어갔다 (배너·헤더 경유)
     SEASON_PAST_VIEWED,     // 지난 시즌 순위표를 조회했다 — "기록은 영원히 남는다"를 실제로 쓰는가
     SEASON_ROLLED_OVER,     // 서버가 직접. 프론트가 관측할 수 없는 사건이다
+
+    // 게스트 플레이어: 게스트 기록이 친구 가입 이유가 되는가 (docs/plans/guest-player.md 지표)
+    // 추가 → 초대 공유 → 친구의 이어받기 요청 → 어드민 승인. props.guestId
+    GUEST_ADDED,
+    GUEST_INVITE_TAPPED,    // props.from = result(저장 직후 배너) | list(게스트 목록)
+    GUEST_CLAIM_REQUESTED,
+    GUEST_CLAIMED,          // 어드민이 승인했다 (어드민 기기에서 찍힌다)
 
     // 이탈: 탈퇴는 member 행을 하드 삭제하므로(RoomService.deleteMember) 흔적이 통째로
     // 사라진다. user_event는 FK가 없어 살아남으므로 여기가 유일한 churn 기록이다.
