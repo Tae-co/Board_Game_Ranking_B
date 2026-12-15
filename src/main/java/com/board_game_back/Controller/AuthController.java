@@ -40,7 +40,7 @@ public class AuthController {
             AuthService.TokenPair tokens = authService.refresh(refreshToken);
             return ResponseEntity.ok(new AuthDto.TokenResponse(tokens.accessToken(), tokens.refreshToken()));
         } catch (Exception e) {
-            return ResponseEntity.status(401).body("Refresh Token이 만료되었습니다.");
+            return ResponseEntity.status(401).body("Refresh Token이 유효하지 않거나 만료되었습니다.");
         }
     }
 

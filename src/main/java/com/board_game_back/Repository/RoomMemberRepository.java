@@ -37,6 +37,13 @@ public interface RoomMemberRepository extends JpaRepository<RoomMember, Long> {
         """)
     boolean existsGuestName(@Param("roomId") Long roomId, @Param("name") String name);
 
+    /** 이 게임방 지금 멤버 중 같은 닉네임(대소문자 무시)이 있는지 */
+    @Query("""
+        SELECT COUNT(rm) > 0 FROM RoomMember rm
+        WHERE rm.room.id = :roomId AND rm.member IS NOT NULL AND LOWER(rm.member.nickname) = LOWER(:name)
+        """)
+    boolean existsMemberNickname(@Param("roomId") Long roomId, @Param("name") String name);
+
     /** 게임방 인원 수. 나간 자리·게스트는 세지 않는다 */
     @Query("""
         SELECT rm.room.id, COUNT(rm)
