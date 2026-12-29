@@ -63,6 +63,6 @@ public enum EventName {
     GUEST_CLAIMED,          // 어드민이 승인했다 (어드민 기기에서 찍힌다)
 
     // 이탈: 탈퇴는 member 행을 하드 삭제하므로(RoomService.deleteMember) 흔적이 통째로
-    // 사라진다. user_event는 FK가 없어 살아남으므로 여기가 유일한 churn 기록이다.
+    // 사라진다. 회원의 user_event도 함께 지우므로, 회원 번호 없이 남기는 이 한 줄이 유일한 churn 기록이다.
     MEMBER_DELETED
 }

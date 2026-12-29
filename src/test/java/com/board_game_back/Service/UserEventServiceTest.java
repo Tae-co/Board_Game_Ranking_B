@@ -110,13 +110,13 @@ class UserEventServiceTest {
     }
 
     @Test
-    void 서버측_기록은_memberId와_platform_server로_저장된다() {
+    void 서버측_기록은_회원_번호_없이_platform_server로_저장된다() {
         // 탈퇴는 프론트에서 못 찍는다 — 성공 직후 /login으로 넘어가며 요청이 취소된다.
-        userEventService.recordServerSide(EventName.MEMBER_DELETED, 7L);
+        userEventService.recordServerSide(EventName.MEMBER_DELETED);
 
         UserEvent saved = captureSaved();
         assertThat(saved.getEventName()).isEqualTo(EventName.MEMBER_DELETED);
-        assertThat(saved.getMemberId()).isEqualTo(7L);
+        assertThat(saved.getMemberId()).isNull();
         assertThat(saved.getPlatform()).isEqualTo("server");
         assertThat(saved.getAnonId()).isNull();
         assertThat(saved.getSessionId()).isNull();
@@ -127,7 +127,7 @@ class UserEventServiceTest {
         when(userEventRepository.save(any())).thenThrow(new RuntimeException("DB 장애"));
 
         // 여기서 예외가 새면 계측이 탈퇴 자체를 실패시킨다.
-        assertThatCode(() -> userEventService.recordServerSide(EventName.MEMBER_DELETED, 7L))
+        assertThatCode(() -> userEventService.recordServerSide(EventName.MEMBER_DELETED))
                 .doesNotThrowAnyException();
     }
 

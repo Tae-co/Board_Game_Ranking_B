@@ -82,8 +82,8 @@ public class UserEventService {
      * 진행 중이던 요청을 취소하고, 토큰도 그 시점에 지워진다.
      */
     @Async("eventExecutor")
-    public void recordServerSide(EventName eventName, Long memberId) {
-        saveServerSide(eventName, memberId, null, null);
+    public void recordServerSide(EventName eventName) {
+        saveServerSide(eventName, null, null);
     }
 
     /**
@@ -92,14 +92,13 @@ public class UserEventService {
      */
     @Async("eventExecutor")
     public void recordServerSide(EventName eventName, Long communityId, java.util.Map<String, Object> props) {
-        saveServerSide(eventName, null, communityId, props);
+        saveServerSide(eventName, communityId, props);
     }
 
     private void saveServerSide(
-            EventName eventName, Long memberId, Long communityId, java.util.Map<String, Object> props) {
+            EventName eventName, Long communityId, java.util.Map<String, Object> props) {
         try {
             userEventRepository.save(UserEvent.builder()
-                    .memberId(memberId)
                     .eventName(eventName)
                     .communityId(communityId)
                     .props(serializeProps(props))

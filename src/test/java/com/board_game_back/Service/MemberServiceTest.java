@@ -94,7 +94,7 @@ class MemberServiceTest {
         memberService.withdraw(4L);
 
         verify(roomService).deleteMember(4L);
-        verify(userEventService).recordServerSide(EventName.MEMBER_DELETED, 4L);
+        verify(userEventService).recordServerSide(EventName.MEMBER_DELETED);
     }
 
     @Test
