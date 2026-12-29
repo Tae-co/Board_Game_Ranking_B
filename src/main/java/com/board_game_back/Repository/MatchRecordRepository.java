@@ -5,6 +5,7 @@ import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -46,6 +47,11 @@ public interface MatchRecordRepository extends JpaRepository<MatchRecord, Long> 
         @Param("roomId") Long roomId, @Param("boardGameId") Long boardGameId);
 
     void deleteByRoomId(Long roomId);
+
+    /** 탈퇴한 회원이 입력한 경기에서 기록자를 비운다. 경기 결과는 그대로 둔다. */
+    @Modifying
+    @Query("UPDATE MatchRecord m SET m.recordedByMemberId = NULL WHERE m.recordedByMemberId = :memberId")
+    void clearRecordedBy(@Param("memberId") Long memberId);
 
     boolean existsByBoardGameId(Long boardGameId);
 
