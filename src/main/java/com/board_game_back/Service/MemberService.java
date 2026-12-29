@@ -73,13 +73,14 @@ public class MemberService {
 
     /**
      * 회원 탈퇴. member 행이 통째로 사라지므로 user_event가 이탈의 유일한 기록이다.
+     * 행동 기록은 회원과 함께 지우므로 탈퇴 이벤트에는 회원 번호를 남기지 않는다 — 몇 명이 나갔는지만 센다.
      * 클래스의 readOnly 트랜잭션에 묶이면 삭제가 반영되지 않으므로 트랜잭션 밖에서 돌린다 —
      * 삭제(RoomService)와 이벤트 기록은 전처럼 각자 트랜잭션으로.
      */
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public void withdraw(Long memberId) {
         roomService.deleteMember(memberId);
-        userEventService.recordServerSide(EventName.MEMBER_DELETED, memberId);
+        userEventService.recordServerSide(EventName.MEMBER_DELETED);
     }
 
     @Transactional

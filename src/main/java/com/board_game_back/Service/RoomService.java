@@ -24,6 +24,7 @@ import com.board_game_back.Repository.RoomMemberRepository;
 import com.board_game_back.Repository.RoomRepository;
 import com.board_game_back.Repository.RoomSeasonRepository;
 import com.board_game_back.Repository.SeasonRankSnapshotRepository;
+import com.board_game_back.Repository.UserEventRepository;
 import java.time.LocalDate;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -54,6 +55,7 @@ public class RoomService {
     private final SeasonRankSnapshotRepository seasonRankSnapshotRepository;
     private final RoomSeasonRepository roomSeasonRepository;
     private final GuestClaimRepository guestClaimRepository;
+    private final UserEventRepository userEventRepository;
 
     @Transactional
     public Room createRoom(String roomName, Long memberId, Long boardGameId, Long communityId,
@@ -245,6 +247,10 @@ public class RoomService {
 
     @Transactional
     public void deleteMember(Long memberId) {
+        // 둘 다 member에 FK가 없어 회원을 지워도 회원 번호가 남는다
+        userEventRepository.deleteByWithdrawnMember(memberId);
+        matchRecordRepository.clearRecordedBy(memberId);
+
         List<RoomMember> myRooms = new java.util.ArrayList<>(roomMemberRepository.findByMemberId(memberId));
         for (RoomMember rm : myRooms) {
             leaveRoom(rm.getRoom().getId(), memberId, memberId);

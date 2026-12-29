@@ -22,6 +22,7 @@ import com.board_game_back.Repository.RoomMemberRepository;
 import com.board_game_back.Repository.RoomRepository;
 import com.board_game_back.Repository.RoomSeasonRepository;
 import com.board_game_back.Repository.SeasonRankSnapshotRepository;
+import com.board_game_back.Repository.UserEventRepository;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -58,6 +59,7 @@ class RoomServiceDeleteMemberTest {
     @Mock private CommunityRepository communityRepository;
     @Mock private SeasonRankSnapshotRepository seasonRankSnapshotRepository;
     @Mock private RoomSeasonRepository roomSeasonRepository;
+    @Mock private UserEventRepository userEventRepository;
 
     @InjectMocks private RoomService roomService;
 
